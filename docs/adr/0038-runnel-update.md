@@ -190,3 +190,13 @@ Beim Ausarbeiten dazugekommen und bestätigt (2027-01-02):
 4. Daten nur beim automatischen Rückweg zurücksetzen, mit der Folge möglicher doppelter Verarbeitung (Abschnitt 6).
 5. Kein eigener Spiegel in der ersten Version (Abschnitt 3).
 6. Der Name `--prerelease` (Abschnitt 1).
+
+## Nachtrag 2027-01-02 (S169b)
+
+- `--rollback` tauscht beide Programme: Das bisher installierte liegt danach als `runnel-old.exe` da, ein zweites
+  `--rollback` kehrt zu ihm zurück.
+- `runnel-old.exe` nimmt selbst `--rollback` an, aber kein Update. So gibt es einen Rückweg, wenn das installierte Programm
+  nicht startet oder den Befehl noch nicht kennt.
+- Ein zu großes Archiv ist abgelehnt (Exit-Code 3). Eine Weiterleitung auf einen fremden Host oder ein Zeitlimit heißt, dass
+  nichts zum Prüfen ankam (Exit-Code 2).
+- Mit `--json` stehen Rückfrage und Hinweise auf stderr, auf stdout nur das Ergebnis.

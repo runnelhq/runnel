@@ -12,6 +12,14 @@ import (
 	"github.com/runnelhq/runnel/internal/version"
 )
 
+// newSource returns a source with a server of the test; downloads may be redirected to
+// hosts.
+func newSource(address, running string, hosts ...string) *Source {
+	s := GitHub(running)
+	s.url, s.downloads, s.hosts = address, address+"/download/", hosts
+	return s
+}
+
 func entry(tag string, pre bool) string {
 	return fmt.Sprintf(`{"tag_name":%q,"prerelease":%v,"body":"notes"}`, tag, pre)
 }

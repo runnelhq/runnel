@@ -58,8 +58,11 @@ func Lock(path string, wait time.Duration) (unlock func(), err error) {
 
 // Retry calls fn again while it fails with a busy file (Windows: a sharing violation while
 // another process has the file open), up to a second.
-func Retry(fn func() error) error {
-	deadline := time.Now().Add(busyWait)
+func Retry(fn func() error) error { return RetryFor(busyWait, fn) }
+
+// RetryFor is Retry with another limit, e.g. for a program a virus scanner looks at.
+func RetryFor(wait time.Duration, fn func() error) error {
+	deadline := time.Now().Add(wait)
 	for {
 		err := fn()
 		if err == nil || !busy(err) || time.Now().After(deadline) {

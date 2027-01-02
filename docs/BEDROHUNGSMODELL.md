@@ -45,7 +45,7 @@ Grenzen in der Übersicht:
  Lauf ──► Programme, Skripte, Plugins (Kindprozesse, Konto des Prozesses)
  Lauf ──► Datenbanken, HTTP, Mail, SFTP/FTPS, SMB, S3, WebDAV, Microsoft 365 (TLS, Hostschlüssel, Signatur, Zugang nur an eigenen Host)
  Server ──► Vorlagen-Katalog (nur HTTPS, Prüfsummen, nur auf Anfrage des Editors)
- runnel update --check ──► GitHub-API (nur HTTPS, nur auf Aufruf, nur lesen)
+ runnel update ──► GitHub (nur HTTPS, feste Hosts, nur auf Aufruf, Prüfsumme und Rückfrage vor dem Tausch der exe)
 ```
 
 ## 3. Angreifer
@@ -261,9 +261,20 @@ Ausgaben von Runnel (Annahme 1).
 - Neue Versionen suchen ([ADR 0038](adr/0038-runnel-update.md), S169a): nur der Befehl `runnel update --check` fragt, nie
   Server, Dienst, Trigger oder Lauf. Fester Host `api.github.com` über HTTPS ohne Einstellung für einen Spiegel,
   Weiterleitungen nur zum selben Host und Schema, 30 s und 8 MiB je Seite, höchstens 10 Seiten. `User-Agent` nur
-  `runnel/<version>`, keine Angaben über Projekt oder Rechner. Es wird nichts geladen oder geändert. Aus der Antwort
+  `runnel/<version>`, keine Angaben über Projekt oder Rechner. Aus der Antwort
   kommen nur Tags, die eine Version sind, in die Ausgabe; die Adresse des Releases bildet Runnel selbst. Tests der
   Ablehnungen in `internal/update/update_test.go` (fremder Host, zu große Antwort, Zeitlimit); Fuzzing `FuzzParseReleases`.
+- Runnel aktualisieren ([ADR 0038](adr/0038-runnel-update.md), S169b): `runnel update` lädt ein Programm aus dem Release
+  und startet es, nur auf Aufruf und nach einer Rückfrage in der Konsole; ohne Konsole bricht es ab.
+  - Downloads nur über HTTPS von `github.com`, Weiterleitungen nur zu `objects.githubusercontent.com` und
+    `release-assets.githubusercontent.com`; 64 KiB für `SHA256SUMS`, 150 MiB und 10 min für das Archiv, 400 MiB für die exe.
+  - Das Archiv bleibt zwischen Prüfung und Auspacken im Speicher; gelesen wird nur `runnel.exe` unter seinem festen Pfad.
+    Die neue exe liegt bis zum Tausch neben der alten, nicht im Temp-Ordner, und muss die erwartete Version nennen.
+  - Die Prüfsumme erkennt kein ausgetauschtes Release; die Rückfrage sagt das und nennt `gh attestation verify`. Bis zur
+    Herkunftsprüfung (Stufe 2) trägt das die Person, die bestätigt.
+  - Runnel fordert keine Rechte an; weder API noch Editor noch Trigger starten ein Update.
+  - Tests der Ablehnungen in `internal/update/archive_test.go` und `internal/cli/update_test.go` (falsche Prüfsumme, fehlende
+    Zeile, andere Version, zu groß, Zeitlimit, fremder Host, ohne Konsole); Fuzzing `FuzzNewArchive`.
 
 ### 4.8 Dateien und Antworten von außen (A3)
 

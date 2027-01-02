@@ -324,12 +324,27 @@ gh attestation verify runnel_1.3.0_windows_amd64.zip --repo runnelhq/runnel --bu
 Ein Update tauscht nur die `runnel.exe`; der Editor steckt in ihr. Projektordner, Logs und Zertifikate bleiben, wo sie
 sind.
 
-`runnel update --check` fragt bei GitHub nach, ob es eine neuere Version gibt, und ändert nichts. Gemeint ist die neueste
+**Nach einer neuen Version sehen:** `runnel update --check` fragt bei GitHub nach und ändert nichts. Gemeint ist die neueste
 stabile Version derselben Major-Version; `--prerelease` bezieht Vorabversionen ein, `--json` gibt das Ergebnis als JSON aus.
 Exit-Code 0: aktuell, 4: neuere Version vorhanden, 2: nicht geprüft (z. B. GitHub nicht erreichbar). Eine geplante Aufgabe
 kann damit neue Versionen melden. Runnel sucht nie von selbst.
 
-Installieren wird `runnel update` später auch, bis dahin geht es so:
+**Mit einem Befehl, ohne Windows-Dienst:** `runnel update` lädt die neueste Version, vergleicht sie mit `SHA256SUMS`, fragt
+nach und tauscht die Datei. Liegt sie z. B. unter `C:\Program Files`, die Konsole „als Administrator“ öffnen.
+
+| Aufruf | Wirkung |
+|---|---|
+| `runnel update` | neueste stabile Version, mit `--prerelease` auch Vorabversionen |
+| `runnel update --version 1.3.0` | genau diese Version, auch eine ältere oder eine andere Major-Version |
+| `runnel update --from D:\runnel_1.3.0_windows_amd64.zip` | ein Archiv vom Datenträger; `SHA256SUMS` des Releases liegt daneben |
+| `runnel update --rollback` | zurück zum vorigen Programm; es bleibt als `runnel-old.exe` liegen und kennt den Schalter auch selbst |
+
+- Die Herkunft prüft der Befehl noch nicht, nur die Prüfsumme; er nennt den Aufruf dafür (siehe oben).
+- Ohne Konsole, z. B. in einer geplanten Aufgabe, bricht er ab.
+- `runnel serve` und `runnel run`, die gerade laufen, behalten die alte Version bis zu ihrem Ende.
+- Exit-Code 0: aktualisiert oder schon aktuell, 1: gescheitert, 2: nicht begonnen, 3: Archiv abgelehnt, nichts geändert.
+
+**Von Hand, mit Windows-Dienst:** Startet ein Dienst diese `runnel.exe`, lehnt `runnel update` noch ab. Dann geht es so:
 
 **1. Laden und prüfen.** Das ZIP der neuen Version und `SHA256SUMS` aus den
 [Releases](https://github.com/runnelhq/runnel/releases) laden. Die Prüfsumme muss mit der Zeile in `SHA256SUMS`
