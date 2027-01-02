@@ -66,7 +66,7 @@ func TestDeprecatedFieldInWorkflow(t *testing.T) {
 	if diags.HasErrors() || diags.Error() != want {
 		t.Errorf("got  %s\nwant %s", diags.Error(), want)
 	}
-	p, err := Prepare(Spec{Name: "w.workflow.yaml", Data: []byte(deprecatedWorkflow), Registry: deprecatedActions()})
+	p, err := Prepare(Spec{Start: Start{Name: "w.workflow.yaml", Data: []byte(deprecatedWorkflow), Actions: deprecatedActions()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ links:
 	if !diags.HasErrors() || !strings.Contains(diags.Error(), `fields "maxRows" and "maxRecords" cannot be used together`) {
 		t.Errorf("both: %s", diags.Error())
 	}
-	pp, err := Pipeline(PipelineSpec{Name: "p.pipeline.yaml", Data: []byte(text), Registry: reg})
+	pp, err := Pipeline(PipelineSpec{Start: Start{Name: "p.pipeline.yaml", Data: []byte(text), Transforms: reg}})
 	if err != nil {
 		t.Fatal(err)
 	}

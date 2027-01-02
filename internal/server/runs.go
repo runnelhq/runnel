@@ -433,7 +433,7 @@ func (s *Server) runOnError(f runs.Failure) {
 	}
 	if err == nil {
 		spec := runs.ErrorSpec(f, s.proj.Dir, rel, filepath.Join(s.proj.Dir, filepath.FromSlash(rel)), data)
-		spec.Registry, spec.Transforms, spec.Secrets, spec.State = s.registry, s.transforms, s.secrets, s.state(state.Config{})
+		spec.Actions, spec.Transforms, spec.Secrets, spec.State = s.registry, s.transforms, s.secrets, s.state(state.Config{})
 		var run runs.Run
 		if run, _, err = s.runs.Start(rel, spec); err == nil {
 			s.info(fmt.Sprintf("on error: started %s for %s, run %s", f.Workflow, f.Describe(), run.ID))
@@ -499,15 +499,14 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	if o.env == "" {
 		o.env = s.proj.Environment // ADR 0031
 	}
+	start := prepare.Start{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data, ProjectDir: s.proj.Dir, Env: o.env,
+		Params: o.params, TriggerParams: o.triggerParams, Actions: s.registry, Transforms: s.transforms,
+		Trigger: o.trigger, TriggerData: o.triggerData, Client: o.client, Respond: o.respond, CatchUp: o.catchUp, Parent: o.parent,
+		History: o.history, NoOnError: o.noOnError, Secrets: s.secrets, State: s.state(o.state)}
 	if files.Kind(name) == "pipeline" {
-		pend, _, err = s.runs.PreparePipelineRun(name, prepare.PipelineSpec{Name: name, Data: data, ProjectDir: s.proj.Dir,
-			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Actions: s.registry, Trigger: o.trigger, Client: o.client,
-			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets, State: s.state(o.state), Parent: o.parent, TriggerData: o.triggerData})
+		pend, _, err = s.runs.PreparePipelineRun(name, prepare.PipelineSpec{Start: start, Rows: o.rows})
 	} else {
-		pend, _, err = s.runs.PrepareRun(name, prepare.Spec{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data,
-			ProjectDir: s.proj.Dir, Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
-			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
-			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets, State: s.state(o.state), Parent: o.parent, TriggerData: o.triggerData})
+		pend, _, err = s.runs.PrepareRun(name, prepare.Spec{Start: start, Request: o.request, StepData: o.stepData})
 	}
 	if err != nil {
 		return runs.Run{}, nil, err

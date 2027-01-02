@@ -36,7 +36,7 @@ func TestShellRunChecks(t *testing.T) {
 	wf := func(program, args string) string {
 		return strings.NewReplacer("PROGRAM", program, "ARGS", args).Replace(shellWorkflow)
 	}
-	if _, err := Prepare(Spec{Name: "workflows/tool.workflow.yaml", Data: []byte(wf("${TOOLS}/tool.exe", `"${FILE}", "{{ params.FILE }}"`)), ProjectDir: dir, Registry: actions.Builtin()}); err != nil {
+	if _, err := Prepare(Spec{Start: Start{Name: "workflows/tool.workflow.yaml", Data: []byte(wf("${TOOLS}/tool.exe", `"${FILE}", "{{ params.FILE }}"`)), ProjectDir: dir, Actions: actions.Builtin()}}); err != nil {
 		t.Errorf("variables in program, parameters and expressions in args: %v", err)
 	}
 	for _, tt := range []struct{ program, args, want string }{
@@ -44,7 +44,7 @@ func TestShellRunChecks(t *testing.T) {
 		{`"{{ params.FILE }}"`, `"x"`, "the program must not contain {{ … }}"},
 		{"tool", `"${secret:TOKEN}"`, "${secret:TOKEN} is not allowed here"},
 	} {
-		_, err := Prepare(Spec{Name: "workflows/tool.workflow.yaml", Data: []byte(wf(tt.program, tt.args)), ProjectDir: dir, Registry: actions.Builtin()})
+		_, err := Prepare(Spec{Start: Start{Name: "workflows/tool.workflow.yaml", Data: []byte(wf(tt.program, tt.args)), ProjectDir: dir, Actions: actions.Builtin()}})
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s %s: %v\nwant %q", tt.program, tt.args, err, tt.want)
 		}
@@ -76,11 +76,11 @@ links:
   - { from: start, to: run }
 `
 	}
-	if _, err := Prepare(Spec{Name: "workflows/ps.workflow.yaml", Data: []byte(wf("param($Folder, $Upper) Get-ChildItem $Folder")), ProjectDir: dir, Registry: actions.Builtin()}); err != nil {
+	if _, err := Prepare(Spec{Start: Start{Name: "workflows/ps.workflow.yaml", Data: []byte(wf("param($Folder, $Upper) Get-ChildItem $Folder")), ProjectDir: dir, Actions: actions.Builtin()}}); err != nil {
 		t.Errorf("values in params: %v", err)
 	}
 	for _, script := range []string{"Get-ChildItem ${FOLDER}", "Get-ChildItem {{ params.FOLDER }}"} {
-		_, err := Prepare(Spec{Name: "workflows/ps.workflow.yaml", Data: []byte(wf(script)), ProjectDir: dir, Registry: actions.Builtin()})
+		_, err := Prepare(Spec{Start: Start{Name: "workflows/ps.workflow.yaml", Data: []byte(wf(script)), ProjectDir: dir, Actions: actions.Builtin()}})
 		if err == nil || !strings.Contains(err.Error(), "the script must not contain ${…} or {{ … }}") {
 			t.Errorf("%s: %v", script, err)
 		}

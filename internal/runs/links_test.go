@@ -193,7 +193,7 @@ func BenchmarkLinksStepData(b *testing.B) {
 		b.Run(fmt.Sprintf("stepData=%v", keep), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				p, err := prepare.Prepare(prepare.Spec{Name: "links.workflow.yaml", Data: []byte(wf), Registry: reg, StepData: keep})
+				p, err := prepare.Prepare(prepare.Spec{Start: prepare.Start{Name: "links.workflow.yaml", Data: []byte(wf), Actions: reg}, StepData: keep})
 				if err != nil {
 					b.Fatal(err)
 				}

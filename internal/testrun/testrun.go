@@ -165,11 +165,11 @@ func runPipeline(ctx context.Context, t *model.Test, opts Options) Result {
 // compares the records caught with want.
 func (p *plan) run(ctx context.Context, opts Options, file string, src []byte, want map[string]data) Result {
 	t := p.test
-	prep, err := prepare.Pipeline(prepare.PipelineSpec{
-		Name: filepath.ToSlash(filepath.Join(opts.ProjectDir, filepath.FromSlash(file))), Data: src, ProjectDir: opts.ProjectDir, Env: cmp.Or(opts.Env, t.Environment),
-		Params: params(t.Params), Registry: opts.Registry, Secrets: opts.Secrets, NoOnError: true,
-		Observer: opts.Observer, Rewrite: p.rewrite, State: state.Config{Empty: true},
-	})
+	file = filepath.Join(opts.ProjectDir, filepath.FromSlash(file))
+	prep, err := prepare.Pipeline(prepare.PipelineSpec{Start: prepare.Start{
+		Name: filepath.ToSlash(file), File: file, Data: src, ProjectDir: opts.ProjectDir, Env: cmp.Or(opts.Env, t.Environment),
+		Params: params(t.Params), Transforms: opts.Registry, Secrets: opts.Secrets, NoOnError: true, State: state.Config{Empty: true},
+	}, Observer: opts.Observer, Rewrite: p.rewrite})
 	if err != nil {
 		return Result{Status: Error, Err: err}
 	}

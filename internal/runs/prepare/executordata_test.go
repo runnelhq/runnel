@@ -46,8 +46,8 @@ links:
 `
 		for _, p := range []string{"{{ env.RUNNEL_K22 }}", "${env:RUNNEL_K22}", "{ {{env.RUNNEL_K22}} }", "plain"} {
 			log := &pipelineLog{}
-			pl, err := Pipeline(PipelineSpec{Name: "main.pipeline.yaml", File: filepath.Join(dir, "main.pipeline.yaml"), Data: []byte(text), ProjectDir: dir,
-				Registry: transforms.Builtin(), Actions: actions.Builtin(), Params: map[string]string{"P": p}, Observer: log.observe})
+			pl, err := Pipeline(PipelineSpec{Start: Start{Name: "main.pipeline.yaml", File: filepath.Join(dir, "main.pipeline.yaml"), Data: []byte(text), ProjectDir: dir,
+				Transforms: transforms.Builtin(), Actions: actions.Builtin(), Params: map[string]string{"P": p}}, Observer: log.observe})
 			if err != nil {
 				t.Fatal(err)
 			}

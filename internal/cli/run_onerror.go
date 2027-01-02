@@ -38,7 +38,7 @@ func (r *cliRun) onError(ctx context.Context, errOut io.Writer) {
 		return
 	}
 	spec := runs.ErrorSpec(f, r.projectDir, rel, file, data)
-	spec.Name, spec.Registry, spec.Transforms, spec.Secrets = filepath.ToSlash(file), actions.Builtin(), transforms.Builtin(), userSecrets()
+	spec.Name, spec.Actions, spec.Transforms, spec.Secrets = filepath.ToSlash(file), actions.Builtin(), transforms.Builtin(), userSecrets()
 	spec.State = r.opts.state(r.projectDir)
 	var logger *runLogger
 	spec.Observer = func(e workflow.Event) { logger.event(e) }

@@ -129,9 +129,9 @@ func rfc3339(t *time.Time) string {
 // environment. The caller
 // sets the registries, the observer, the history and the local secret store.
 func ErrorSpec(f Failure, projectDir, rel, file string, data []byte) prepare.Spec {
-	spec := prepare.Spec{Name: rel, File: file, Data: data,
+	spec := prepare.Spec{Start: prepare.Start{Name: rel, File: file, Data: data,
 		ProjectDir: projectDir, Env: f.Run.Environment, Trigger: TriggerError, Parent: f.Run.ID, Params: map[string]string{},
-		TriggerData: map[string]any{"run": f.TriggerRun()}}
+		TriggerData: map[string]any{"run": f.TriggerRun()}}}
 	if w, err := model.ParseWorkflow(file, data); err == nil {
 		spec.Params = f.Params(w.Parameters)
 	}

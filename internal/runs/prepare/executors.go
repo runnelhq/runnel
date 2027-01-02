@@ -16,8 +16,8 @@ import (
 // goes to the log of the transform, prefixed with "<workflow>/<action>: ".
 
 // workflows returns what prepares the workflows of the executors of the run of spec.
-func (spec PipelineSpec) workflows(envName string) transform.Workflows {
-	file := spec.pipelineFile()
+func (spec PipelineSpec) workflows() transform.Workflows {
+	file := spec.file()
 	chain := spec.callers()
 	return func(call transform.WorkflowCall) (transform.CalledWorkflow, error) {
 		if spec.blocks == nil {
@@ -31,11 +31,9 @@ func (spec PipelineSpec) workflows(envName string) transform.Workflows {
 		if call.Check || spec.Actions == nil {
 			return check.StaticWorkflow(t.Outputs), nil
 		}
-		return &calledWorkflow{t: t, spec: Spec{
-			Name: t.Path, Data: t.Data, File: filepath.FromSlash(t.File), ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
-			Registry: spec.Actions, Transforms: spec.Registry, Secrets: spec.Secrets, TriggerData: spec.TriggerData,
-			blocks: spec.blocks, chain: chain, strict: true, state: spec.state,
-		}}, nil
+		child := Spec{Start: spec.called(t.Path, filepath.FromSlash(t.File), t.Data, call.Params), strict: true}
+		child.chain = chain
+		return &calledWorkflow{t: t, spec: child}, nil
 	}
 }
 

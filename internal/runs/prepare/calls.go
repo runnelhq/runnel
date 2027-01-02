@@ -32,7 +32,7 @@ func callChain(chain []check.Caller, last string) string {
 }
 
 // workflows returns the runner for workflows called by the run of spec.
-func (spec Spec) workflows(envName string) action.WorkflowRunner {
+func (spec Spec) workflows() action.WorkflowRunner {
 	chain := spec.callers()
 	return func(ctx context.Context, call action.WorkflowCall) (map[string]any, error) {
 		blocks, x, err := spec.resolve(model.KindWorkflow, call.Name)
@@ -50,11 +50,8 @@ func (spec Spec) workflows(envName string) action.WorkflowRunner {
 		if err != nil {
 			return nil, err
 		}
-		child := Spec{
-			Name: x.Path, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
-			Registry: spec.Registry, Transforms: spec.Transforms, Observer: forward(call.Log), File: file, chain: chain, strict: true,
-			Request: spec.Request, Respond: spec.Respond, TriggerData: spec.TriggerData, Secrets: spec.Secrets, blocks: blocks, state: spec.state,
-		}
+		child := Spec{Start: spec.called(x.Path, file, data, call.Params), Observer: forward(call.Log), Request: spec.Request, strict: true}
+		child.Respond, child.blocks, child.chain = spec.Respond, blocks, chain
 		res, err := runCalled(ctx, child, name)
 		return res.Outputs, err
 	}

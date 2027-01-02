@@ -7,6 +7,7 @@
 package prepare
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -24,17 +25,18 @@ import (
 	"github.com/runnelhq/runnel/internal/transform"
 )
 
-// Spec describes a run to prepare.
-type Spec struct {
-	// Name identifies the workflow file in messages, e.g. "workflows/import.workflow.yaml".
+// Start is what the runs of workflows and pipelines have in common: the file, where and
+// with which values it runs, and what started it.
+type Start struct {
+	// Name identifies the file in messages, e.g. "workflows/import.workflow.yaml".
 	Name string
-	// File is the path of the workflow file on disk, if Name is not (e.g. relative to
-	// the project); called workflows are found relative to it without a project.
+	// File is the path of the file on disk, if Name is not (e.g. relative to the project).
+	// Without a project, called workflows and pipelines are found relative to it, and
+	// relative paths refer to its folder (ADR 0020).
 	File string
-	// Data is the content of the workflow file.
+	// Data is the content of the file.
 	Data []byte
-	// ProjectDir is the directory of the project (with project.yaml); "" if the
-	// workflow has no project.
+	// ProjectDir is the directory of the project (with project.yaml); "" without a project.
 	ProjectDir string
 	// Env names the environment; "" selects the project's default environment.
 	Env string
@@ -45,12 +47,14 @@ type Spec struct {
 	// them is resolved. A value in Params for the same name takes precedence.
 	TriggerParams map[string]string
 
-	Registry *action.Registry
-	// Transforms are the transform types of pipelines called with core.run-pipeline;
-	// nil: calling pipelines is not available.
+	// Actions are the action types. A pipeline needs them for the workflows of
+	// core.workflow-executor (ADR 0021); nil there: they are checked, but cannot run.
+	Actions *action.Registry
+	// Transforms are the transform types. A workflow needs them for the pipelines called
+	// with core.run-pipeline; nil there: calling pipelines is not available.
 	Transforms *transform.Registry
-	Observer   func(workflow.Event)
-	RunID      string
+
+	RunID string
 	// Trigger names what started the run, e.g. "cron:nightly"; empty: started by hand.
 	Trigger string
 	// Client is the address of the caller of an http trigger.
@@ -58,10 +62,8 @@ type Spec struct {
 	// CatchUp is the missed time of a cron schedule the run catches up (catchUp:
 	// latest, S37b); zero: none.
 	CatchUp time.Time
-	// Request is the request of the caller of an http trigger (request in
-	// expressions) and Respond answers it (http.response); both are passed on to
-	// called workflows (S38b1).
-	Request map[string]any
+	// Respond answers the waiting caller of an http trigger (http.response, S38b1, S38c);
+	// passed on to called workflows.
 	Respond action.Responder
 	// TriggerData is trigger in expressions: run, the run that started an after trigger or the
 	// failed run of an error workflow (ADR 0035, runs.TriggerRunOf), or mail, the mail that
@@ -76,9 +78,6 @@ type Spec struct {
 	// NoOnError starts no error workflow when the run fails (ADR 0027), e.g. for runs of
 	// the editor or with runnel run --no-on-error.
 	NoOnError bool
-	// StepData keeps the input and output of each step in memory for the editor (E23a):
-	// only for the runs started in the editor, never for called workflows.
-	StepData bool
 	// Secrets is the local secret store ${secret:local/…} is read from (ADR 0022), e.g.
 	// secretstore.Source(secretstore.User), or that of the Windows service; passed on to
 	// called workflows and pipelines. nil: the store local is not available.
@@ -86,6 +85,28 @@ type Spec struct {
 	// State says where the state of the project is kept and whether the run changes it (ADR
 	// 0036); called workflows and pipelines share it. Without a project there is none.
 	State state.Config
+
+	// state is that of the call, for called workflows and pipelines; nil for an outer run.
+	state *state.State
+	// blocks are the building blocks the names of calls refer to (ADR 0032): those of
+	// the project, or without a project those in the folder of the file. Found once per
+	// run and shared with the called workflows and pipelines; nil: not looked up yet.
+	blocks *model.Blocks
+	// chain are the workflows and pipelines whose calls lead to this one; for a called
+	// pipeline itself last (ADR 0021). nil for a file started on its own.
+	chain []check.Caller
+}
+
+// Spec describes a workflow run to prepare.
+type Spec struct {
+	Start
+	Observer func(workflow.Event)
+	// Request is the request of the caller of an http trigger (request in expressions);
+	// passed on to called workflows (S38b1).
+	Request map[string]any
+	// StepData keeps the input and output of each step in memory for the editor (E23a):
+	// only for the runs started in the editor, never for called workflows.
+	StepData bool
 	// Rewrite replaces parts of the workflow before the run, as a test does (ADR 0033): it
 	// returns the workflow to run and the registry with the types it uses. It is called
 	// after the checks of the file, so that their messages refer to the file; secrets and
@@ -93,15 +114,6 @@ type Spec struct {
 	// rewritten. nil: none.
 	Rewrite func(w *model.Workflow, reg *action.Registry) (*model.Workflow, *action.Registry, error)
 
-	// state is that of the call, for called workflows; nil for an outer run.
-	state *state.State
-	// blocks are the building blocks the names of calls refer to (ADR 0032): those of
-	// the project, or without a project those in the folder of the file. Found once per
-	// run and shared with the called workflows and pipelines; nil: not looked up yet.
-	blocks *model.Blocks
-	// chain lists the workflows and pipelines that called this one (core.run-workflow,
-	// core.workflow-executor).
-	chain []check.Caller
 	// strict rejects parameters the workflow does not declare (called workflows).
 	strict bool
 }
@@ -115,12 +127,15 @@ func BaseDir(projectDir, file string) string {
 	return filepath.Dir(file)
 }
 
-// file returns the path of the workflow file on disk.
-func (spec Spec) file() string {
-	if spec.File != "" {
-		return spec.File
-	}
-	return spec.Name
+// file returns the path of the file on disk.
+func (s Start) file() string { return cmp.Or(s.File, s.Name) }
+
+// called is the start of a workflow or pipeline that the run of s calls: it shares the
+// project, environment, types, secrets, trigger, building blocks and state of its caller and
+// gets only the parameters of the call. The caller sets chain.
+func (s Start) called(name, file string, data []byte, params map[string]string) Start {
+	return Start{Name: name, File: file, Data: data, ProjectDir: s.ProjectDir, Env: s.Env, Params: params,
+		Actions: s.Actions, Transforms: s.Transforms, TriggerData: s.TriggerData, Secrets: s.Secrets, blocks: s.blocks, state: s.state}
 }
 
 // Prepared is the result of Prepare. It is also returned when Prepare fails, holding
@@ -147,7 +162,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 	if spec.blocks == nil && spec.ProjectDir != "" {
 		spec.blocks = check.Blocks(spec.ProjectDir, "") // the only walk of the project folder for this run
 	}
-	spec.Registry = check.ProjectActions(spec.Registry, spec.ProjectDir, spec.blocks) // of plugins (S49b2) and composite actions (ADR 0034)
+	spec.Actions = check.ProjectActions(spec.Actions, spec.ProjectDir, spec.blocks) // of plugins (S49b2) and composite actions (ADR 0034)
 	w, diags, err := parseWorkflow(spec.Name, spec.Data)
 	if err != nil {
 		return p, err
@@ -159,19 +174,19 @@ func Prepare(spec Spec) (*Prepared, error) {
 	diags = append(diags, check.Calls(w, spec.blocks, spec.file())...)
 	// ${secret:…} outside the fields for secrets, ${…} in SQL (ADR 0022) and parameters
 	// or expressions in the program of shell.run (ADR 0023) stop the run before it starts.
-	diags = append(diags, w.CheckSecrets(check.ActionSecretField(spec.Registry), nil)...)
-	diags = append(diags, w.CheckSQL(check.ActionSQLField(spec.Registry))...)
-	diags = append(diags, w.CheckProgram(check.ActionProgramField(spec.Registry))...)
-	diags = append(diags, w.CheckScript(check.ActionScriptField(spec.Registry))...)
-	diags = append(diags, check.DeprecatedInWorkflow(w, spec.Registry)...)
-	diags = append(diags, check.InternalInWorkflow(w, spec.Registry)...)
+	diags = append(diags, w.CheckSecrets(check.ActionSecretField(spec.Actions), nil)...)
+	diags = append(diags, w.CheckSQL(check.ActionSQLField(spec.Actions))...)
+	diags = append(diags, w.CheckProgram(check.ActionProgramField(spec.Actions))...)
+	diags = append(diags, w.CheckScript(check.ActionScriptField(spec.Actions))...)
+	diags = append(diags, check.DeprecatedInWorkflow(w, spec.Actions)...)
+	diags = append(diags, check.InternalInWorkflow(w, spec.Actions)...)
 	if diags.HasErrors() {
 		diags.Sort()
 		return p, diags
 	}
 	p.Warnings = diags
 	if spec.Rewrite != nil {
-		if w, spec.Registry, err = spec.Rewrite(w, spec.Registry); err != nil {
+		if w, spec.Actions, err = spec.Rewrite(w, spec.Actions); err != nil {
 			return p, err
 		}
 		p.Workflow = w
@@ -192,39 +207,38 @@ func Prepare(spec Spec) (*Prepared, error) {
 	if p.Project != nil {
 		defaultJoin = p.Project.Settings.DefaultJoin
 	}
-	envName := ""
 	if p.Env != nil {
-		envName = p.Env.Name
+		spec.Env = p.Env.Name // the default one if none was given
 	}
 	var start starter
 	var finish finisher
-	spec.state, start, finish = outerState(spec.state, spec.State, spec.ProjectDir, state.Run{Environment: envName, ID: spec.RunID, Path: spec.Name})
+	spec.state, start, finish = outerState(spec.state, spec.State, spec.ProjectDir, state.Run{Environment: spec.Env, ID: spec.RunID, Path: spec.Name})
 	scope, mask := secretScope(withTriggerParams(model.Scope(w, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams), spec.state)
-	if errs := resolveSecrets(w, scope, spec.Registry); len(errs) > 0 {
+	if errs := resolveSecrets(w, scope, spec.Actions); len(errs) > 0 {
 		return p, errs
 	}
 	conns := connectionResolver(p.Project, p.Env, spec.Secrets, mask)
-	if errs := check.ResolveConnections(check.WorkflowSteps(w, spec.Registry), conns); len(errs) > 0 {
+	if errs := check.ResolveConnections(check.WorkflowSteps(w, spec.Actions), conns); len(errs) > 0 {
 		return p, errs
 	}
 	var steps workflow.StepRecorder
 	if spec.StepData {
 		project := p.Project
-		p.Steps = stepdata.New(w, spec.Registry, mask, conns, project, func() *connection.Registry { return connectionTypes(project) })
+		p.Steps = stepdata.New(w, spec.Actions, mask, conns, project, func() *connection.Registry { return connectionTypes(project) })
 		steps = p.Steps
 	}
 	p.Runner, err = workflow.Prepare(w, workflow.Options{
-		Registry:    spec.Registry,
+		Registry:    spec.Actions,
 		DefaultJoin: defaultJoin,
 		Scope:       scope,
 		Mask:        mask,
 		Connections: conns,
-		Plugins:     pluginSession(spec.ProjectDir, envName, mask),
+		Plugins:     pluginSession(spec.ProjectDir, spec.Env, mask),
 		Observer:    spec.Observer,
 		RunID:       spec.RunID,
-		Environment: envName,
-		Workflows:   spec.workflows(envName),
-		Pipelines:   spec.pipelines(envName),
+		Environment: spec.Env,
+		Workflows:   spec.workflows(),
+		Pipelines:   spec.pipelines(),
 		Request:     spec.Request,
 		Trigger:     spec.TriggerData,
 		Respond:     spec.Respond,

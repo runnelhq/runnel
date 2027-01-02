@@ -43,8 +43,8 @@ func prepareScript(t *testing.T, with string) (*Prepared, *recorder, error) {
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "project.yaml"), scriptProject)
 	rec := &recorder{}
-	p, err := Prepare(Spec{Name: "workflows/js.workflow.yaml", Data: []byte(scriptWorkflow(with)), ProjectDir: dir,
-		Registry: actions.Builtin(), Observer: rec.observe})
+	p, err := Prepare(Spec{Start: Start{Name: "workflows/js.workflow.yaml", Data: []byte(scriptWorkflow(with)), ProjectDir: dir,
+		Actions: actions.Builtin()}, Observer: rec.observe})
 	return p, rec, err
 }
 
@@ -135,14 +135,14 @@ func runScriptPipeline(t *testing.T, dir, with string) (pipeline.Result, string,
 	t.Helper()
 	var mu sync.Mutex
 	var logs strings.Builder
-	p, err := Pipeline(PipelineSpec{Name: "pipelines/js.pipeline.yaml", Data: []byte(scriptPipeline(with)), ProjectDir: dir,
-		Registry: transforms.Builtin(), Observer: func(e pipeline.Event) {
-			mu.Lock()
-			defer mu.Unlock()
-			if e.Kind == pipeline.Log {
-				logs.WriteString(e.Message + "\n")
-			}
-		}})
+	p, err := Pipeline(PipelineSpec{Start: Start{Name: "pipelines/js.pipeline.yaml", Data: []byte(scriptPipeline(with)), ProjectDir: dir,
+		Transforms: transforms.Builtin()}, Observer: func(e pipeline.Event) {
+		mu.Lock()
+		defer mu.Unlock()
+		if e.Kind == pipeline.Log {
+			logs.WriteString(e.Message + "\n")
+		}
+	}})
 	if err != nil {
 		return pipeline.Result{}, "", err
 	}
