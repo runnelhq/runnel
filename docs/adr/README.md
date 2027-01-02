@@ -39,6 +39,7 @@
 | [0035](0035-trigger-nach-lauf.md) | Trigger nach einem anderen Lauf (`after`) | Angenommen |
 | [0036](0036-zustand-zwischen-laeufen.md) | Zustand zwischen Läufen (`core.get-state`, `core.set-state`) | Angenommen |
 | [0037](0037-trigger-neue-mails.md) | Trigger für neue Mails (`mail`) | Angenommen |
+| [0038](0038-runnel-update.md) | Runnel selbst aktualisieren (`runnel update`) | Angenommen |
 
 ## Wann eine ADR?
 
