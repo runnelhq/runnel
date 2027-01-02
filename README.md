@@ -352,8 +352,12 @@ Startet ein Windows-Dienst diese `runnel.exe`, gehört er zum Update; auch mehre
 - `runnel serve` und `runnel run`, die gerade laufen, behalten die alte Version bis zu ihrem Ende.
 - Exit-Code 0: aktualisiert oder schon aktuell, 1: gescheitert, 2: nicht begonnen, 3: Archiv abgelehnt, nichts geändert.
 
-- Ändert eine neue Version das Format von Run-Historie oder Zustand, lehnt der Befehl bei Diensten noch ab. Keine
-  Version 1.x tut das bisher.
+- Ändert eine neue Version das Format von Run-Historie oder Zustand, sichert der Befehl diese Dateien der laufenden Dienste
+  vor dem Start; reicht der Platz nicht, ändert er nichts. Keine Version 1.x ändert sie bisher.
+  - Kommt die alte Version von selbst zurück, bekommt sie ihre Dateien zurück. Läufe der neuen Version fehlen dann in der
+    Historie, und ein Lauf kann Daten noch einmal verarbeiten.
+  - Nach einem gelungenen Update wird die Sicherung gelöscht. `--rollback` lehnt dann ab, weil die alte Version die Dateien
+    nicht mehr lesen kann.
 
 **Von Hand**, z. B. wenn der Befehl ablehnt oder die installierte Version ihn noch nicht kennt (vor 1.3):
 

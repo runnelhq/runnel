@@ -211,3 +211,13 @@ Beim Ausarbeiten dazugekommen und bestätigt (2027-01-02):
 - Lehnt eine dieser Prüfungen ab, ist das ein gescheitertes Update (Exit-Code 1); die Meldung sagt, dass nichts geändert ist.
 - Ab dem Stoppen der Dienste unterbricht Strg+C den Befehl nicht mehr, damit kein Dienst gestoppt bleibt.
 - Eine Version, die nach dem Update nicht läuft, bleibt nach dem Rückweg nicht als `runnel-old.exe` liegen.
+
+## Nachtrag 2027-01-02 (S169d)
+
+- Gesichert werden die Dateien der **laufenden** Dienste. Ein gestoppter Dienst öffnet seine Dateien erst, wenn ihn später
+  jemand mit der neuen Version startet; einen automatischen Rückweg gibt es dann nicht.
+- Die Sicherung liegt als `<datei>.before-update` neben dem Original. Nach einem gelungenen Update wird sie gelöscht, damit
+  keine Daten von Läufen länger bleiben, als die Aufbewahrung der Historie erlaubt. Scheitert der Rückweg, bleibt sie liegen,
+  und die Meldung nennt sie.
+- Frei bleiben müssen die Größe aller Sicherungen und 100 MB.
+- Zurück kommt nur eine Datei, deren Format sich wirklich geändert hat. Die anderen behalten ihre neuen Läufe.

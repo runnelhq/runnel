@@ -219,27 +219,6 @@ func (s *Store) Close() error { return s.db.Close() }
 // Format is the version of the file that this program writes.
 func Format() int { return len(migrations) }
 
-// FileFormat returns the version of the SQLite file at path (the history or the state) and
-// does not change the file; 0 if there is none.
-func FileFormat(ctx context.Context, path string) (int, error) {
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return 0, nil
-	}
-	q := url.Values{}
-	q.Add("_pragma", "busy_timeout(5000)")
-	q.Add("mode", "ro")
-	db, err := sql.Open("sqlite", paths.SQLite(path, q))
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = db.Close() }()
-	var format int
-	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&format); err != nil {
-		return 0, fmt.Errorf("cannot read %s: %w", path, err)
-	}
-	return format, nil
-}
-
 // migrations bring the tables from one version (index) to the next. Only forward; the
 // version is in PRAGMA user_version.
 var migrations = []string{

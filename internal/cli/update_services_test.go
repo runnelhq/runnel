@@ -238,49 +238,119 @@ func (a answersLater) Start(name string) error {
 	return a.fakeServices.Start(name)
 }
 
-// A version that cannot read a file of a service, or changes its format, is not installed.
-func TestUpdateFormats(t *testing.T) {
+// historyOf creates the run history of a service in the given format and returns its file.
+func historyOf(t *testing.T, info winsvc.Info, format int) string {
+	t.Helper()
+	st := statusOf(info, "")
+	dir, err := history.ProjectDir(st.Options["history-dir"], st.Project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := history.Open(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Close(); err != nil {
+		t.Fatal(err)
+	}
+	setFormat(t, h.Path(), format)
+	return h.Path()
+}
+
+func setFormat(t *testing.T, path string, format int) {
+	t.Helper()
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecContext(t.Context(), fmt.Sprintf("PRAGMA user_version = %d", format))
+	if err = errors.Join(err, db.Close()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkFormat(t *testing.T, path string, want int) {
+	t.Helper()
+	if got, err := history.FileFormat(t.Context(), path); err != nil || got != want {
+		t.Errorf("format %d, %v; want %d", got, err, want)
+	}
+	if left, _ := filepath.Glob(path + ".*"); len(left) > 0 {
+		t.Errorf("left: %v", left)
+	}
+}
+
+// migrating are services whose version v1.3.0 writes the history at path in format 2.
+type migrating struct {
+	*fakeServices
+	t    *testing.T
+	path string
+}
+
+func (m migrating) Start(name string) error {
+	if i := m.find(name); i.Name == "flows" && m.version(i) == "v1.3.0" {
+		setFormat(m.t, m.path, 2)
+	}
+	return m.fakeServices.Start(name)
+}
+
+// A version that changes the format of a file: the update works, and if the version does
+// not run, the version before can read its files again.
+func TestUpdateChangesFormat(t *testing.T) {
 	for _, tc := range []struct {
-		name      string
-		has, want int
-		code      int
-		text      string
+		name   string
+		change func(u *updater, f *fakeServices, path string)
+		code   int
+		format int
+		want   string
 	}{
-		{"same", 1, 1, 0, ""},
-		{"file is newer", 2, 1, 1, "cannot read the run history of service flows"},
-		{"new version changes it", 1, 2, 1, "changes the format of the run history of service flows"},
+		{"works", func(*updater, *fakeServices, string) {}, 0, 2, "--rollback does not return to it"},
+		{"does not run", func(_ *updater, f *fakeServices, _ string) { f.broken = []string{"v1.3.0"} }, 1, 1, "are missing in the run history"},
+		{"not enough space", func(u *updater, _ *fakeServices, _ string) {
+			u.diskFree = func(string) (uint64, uint64, error) { return 50 << 20, 1 << 40, nil }
+		}, 1, 1, "not enough space to back up"},
+		{"backup fails", func(_ *updater, _ *fakeServices, path string) {
+			// A folder with a file in it cannot be replaced by the copy.
+			if err := os.MkdirAll(filepath.Join(path+".before-update", "x"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}, 1, 1, "cannot back up"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			u, f, _ := withServices(t)
-			st := statusOf(f.list[0], "")
-			dir, err := history.ProjectDir(st.Options["history-dir"], st.Project)
-			if err != nil {
-				t.Fatal(err)
-			}
-			h, err := history.Open(t.Context(), dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			path := h.Path()
-			if err := h.Close(); err != nil {
-				t.Fatal(err)
-			}
-			db, err := sql.Open("sqlite", path)
-			if err == nil {
-				_, err = db.ExecContext(t.Context(), fmt.Sprintf("PRAGMA user_version = %d", tc.has))
-			}
-			if err = errors.Join(err, db.Close()); err != nil {
-				t.Fatal(err)
-			}
+			u, f, program := withServices(t)
+			path := historyOf(t, f.list[0], 1)
+			tc.change(&u, f, path)
+			u.services = migrating{f, t, path}
 			u.formatsOf = func(context.Context, string) (update.Formats, error) {
-				return update.Formats{History: tc.want, State: 1}, nil
+				return update.Formats{History: 2, State: 1}, nil
 			}
 			code, out, errOut := runUpdate(t, u, "y\n")
-			if code != tc.code || !strings.Contains(errOut, tc.text) || (code != 0 && len(f.calls) > 0) {
-				t.Errorf("exit code %d, calls %q\n%s\n%s", code, f.calls, out, errOut)
+			if code != tc.code || !strings.Contains(out+errOut, tc.want) {
+				t.Errorf("exit code %d\n%s\n%s", code, out, errOut)
 			}
+			f.checkStates(t)
+			if code == 0 {
+				checkPrograms(t, program, "v1.3.0", "v1.2.0")
+			} else {
+				checkPrograms(t, program, "v1.2.0", "")
+			}
+			if tc.name == "backup fails" {
+				_ = os.RemoveAll(path + ".before-update")
+			}
+			checkFormat(t, path, tc.format)
 		})
 	}
+}
+
+// A version that cannot read a file of a service is not installed.
+func TestUpdateOlderFormat(t *testing.T) {
+	u, f, program := withServices(t)
+	path := historyOf(t, f.list[1], 2) // also of a stopped service
+	code, out, errOut := runUpdate(t, u, "y\n")
+	if code != 1 || !strings.Contains(errOut, "cannot read the run history of service old") || len(f.calls) > 0 {
+		t.Errorf("exit code %d, calls %q\n%s\n%s", code, f.calls, out, errOut)
+	}
+	checkPrograms(t, program, "v1.2.0", "")
+	checkFormat(t, path, 2)
 }
 
 // Without a running service, nothing is stopped or started.

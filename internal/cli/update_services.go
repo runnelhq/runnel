@@ -5,16 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/runnelhq/runnel/internal/history"
 	"github.com/runnelhq/runnel/internal/server/health"
-	"github.com/runnelhq/runnel/internal/state"
-	"github.com/runnelhq/runnel/internal/update"
 	"github.com/runnelhq/runnel/internal/winsvc"
 )
 
@@ -116,74 +112,50 @@ func (u *updater) describeServices(ctx context.Context, p *printer, services []s
 
 // checkServices lets the other program at path check the projects of the services and
 // looks at the files they write. Nothing has been changed yet.
-func (u *updater) checkServices(ctx context.Context, p *printer, program, path, version string, services []service) error {
+func (u *updater) checkServices(ctx context.Context, p *printer, program, path, version string, services []service) (dataPlan, error) {
+	var data dataPlan
 	if len(services) == 0 {
-		return nil
+		return data, nil
 	}
 	formats, err := u.formatsOf(ctx, path)
 	if err != nil {
-		return err
+		return data, err
 	}
 	for _, s := range services {
 		if s.Project == "" {
 			continue
 		}
-		if err := checkFormats(ctx, s, formats, version, u.installed); err != nil {
-			return err
+		if err := data.add(ctx, s, formats, version); err != nil {
+			return data, err
 		}
 		p.printf("Checking %s with %s ...\n", s.Project, version)
 		after, err := u.check(ctx, path, s.Project, s.Options["environment"])
 		if err != nil {
-			return err
+			return data, err
 		}
 		before, err := u.check(ctx, program, s.Project, s.Options["environment"])
 		if err != nil {
 			if ctx.Err() != nil {
-				return err
+				return data, err
 			}
 			continue // the installed program does not start: nothing to compare with
 		}
 		if problems := after.NewProblems(before); len(problems) > 0 {
-			return fmt.Errorf("%s finds errors in the project of service %s that %s does not find: %s (see them with \"validate\" of the new version)",
+			return data, fmt.Errorf("%s finds errors in the project of service %s that %s does not find: %s (see them with \"validate\" of the new version)",
 				version, s.Name, u.installed, strings.Join(problems, ", "))
 		}
 	}
-	return ctx.Err()
-}
-
-// checkFormats compares the files of a service with the formats the other version writes.
-func checkFormats(ctx context.Context, s service, formats update.Formats, version, installed string) error {
-	base := s.Options["history-dir"]
-	if base == "" {
-		base = winsvc.HistoryDir()
+	if err := u.checkSpace(data.files); err != nil {
+		return data, err
 	}
-	dir, err := history.ProjectDir(base, s.Project)
-	if err != nil {
-		return err
-	}
-	for _, f := range []struct {
-		name, what string
-		format     int
-	}{{history.FileName, "run history", formats.History}, {state.FileName, "state", formats.State}} {
-		path := filepath.Join(dir, f.name)
-		has, err := history.FileFormat(ctx, path)
-		switch {
-		case err != nil:
-			return err
-		case has > f.format:
-			return fmt.Errorf("%s cannot read the %s of service %s, a newer version has written it: %s", version, f.what, s.Name, path)
-		case has > 0 && has < f.format:
-			return fmt.Errorf("%s changes the format of the %s of service %s, and then %s could not read it any more; "+
-				"this update is not supported yet, see \"Aktualisieren\" in the README for the steps", version, f.what, s.Name, installed)
-		}
-	}
-	return nil
+	return data, ctx.Err()
 }
 
 // exchange replaces the program by version to, and undo returns to the one before.
 type exchange struct {
 	to       string
 	do, undo func() error
+	files    []string // to back up, because the other version changes their format
 }
 
 // exchange stops the running services, replaces the program and starts them again. If one
@@ -201,11 +173,16 @@ func (u *updater) exchange(ctx context.Context, p *printer, services []service, 
 	if err := u.stop(p, running); err != nil {
 		return nil, u.resume(ctx, p, running, err)
 	}
-	if err := x.do(); err != nil {
+	backups, err := backUp(ctx, p, x.files)
+	if err == nil {
+		err = x.do()
+	}
+	if err != nil {
+		discard(p, backups)
 		return nil, u.resume(ctx, p, running, err)
 	}
-	err := u.start(ctx, p, running, x.to)
-	if err == nil {
+	if err = u.start(ctx, p, running, x.to); err == nil {
+		discard(p, backups)
 		return namesOf(running), nil
 	}
 	p.printf("%v\nReturning to %s ...\n", err, u.installed)
@@ -213,7 +190,16 @@ func (u *updater) exchange(ctx context.Context, p *printer, services []service, 
 		p.printf("%v\n", serr) // the program can be replaced nevertheless
 	}
 	if uerr := x.undo(); uerr != nil {
-		return nil, fmt.Errorf("%w; the way back to %s failed as well: %w", err, u.installed, uerr)
+		return nil, fmt.Errorf("%w; the way back to %s failed as well%s: %w", err, u.installed, backupNote(backups), uerr)
+	}
+	if len(backups) > 0 {
+		// Windows may have started a failed service again by itself meanwhile.
+		if serr := u.stop(p, running); serr != nil {
+			p.printf("%v\n", serr)
+		}
+	}
+	if rerr := restore(ctx, p, backups, x.to); rerr != nil {
+		err = fmt.Errorf("%w; %w", err, rerr)
 	}
 	return nil, u.resume(ctx, p, running, err)
 }
