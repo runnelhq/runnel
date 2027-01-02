@@ -12,16 +12,20 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/runnelhq/runnel/internal/history"
+	"github.com/runnelhq/runnel/internal/sysinfo"
 	"github.com/runnelhq/runnel/internal/update"
 	"github.com/runnelhq/runnel/internal/update/updatetest"
 )
 
-// brokenProgram passes every check before the exchange but does not run as a service.
+// brokenProgram passes every check before the exchange. As a service it changes the format
+// of its run history (user_version in the header of the SQLite file) and ends.
 const brokenProgram = `package main
 
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 )
 
 func main() {
@@ -29,9 +33,20 @@ func main() {
 	case len(os.Args) == 3 && os.Args[1] == "version" && os.Args[2] == "--short":
 		fmt.Println("v1.4.0")
 	case len(os.Args) > 1 && os.Args[1] == "version":
-		fmt.Println("{}")
+		fmt.Println("{\"formats\": {\"history\": 2, \"state\": 1}}")
 	case len(os.Args) > 1 && os.Args[1] == "validate":
 	default:
+		for i, arg := range os.Args {
+			if arg == "--history-dir" {
+				files, _ := filepath.Glob(filepath.Join(os.Args[i+1], "*", "runs.db"))
+				for _, name := range files {
+					if f, err := os.OpenFile(name, os.O_RDWR, 0); err == nil {
+						_, _ = f.WriteAt([]byte{0, 0, 0, 2}, 60)
+						_ = f.Close()
+					}
+				}
+			}
+		}
 		os.Exit(1)
 	}
 }
@@ -81,7 +96,7 @@ func TestUpdateRealServices(t *testing.T) {
 			t.Fatalf("runnel %v: %v\n%s", args, err, out)
 		}
 	}
-	ports := map[string]int{}
+	ports, histories := map[string]int{}, map[string]string{}
 	name := func(s string) string { return fmt.Sprintf("runnel-test-%d-update-%s", os.Getpid(), s) }
 	for _, s := range []string{"a", "b", "c"} {
 		dir, data := t.TempDir(), t.TempDir()
@@ -100,8 +115,9 @@ func TestUpdateRealServices(t *testing.T) {
 				t.Errorf("uninstall: %v\n%s", err, out)
 			}
 		})
+		histories[s] = filepath.Join(data, "history")
 		runnel("service", "install", "--name", name(s), "--account", "LocalSystem", "--start", "manual", "--port", fmt.Sprint(ports[s]),
-			"--history-dir", filepath.Join(data, "history"), "--log-file", filepath.Join(data, "service.log"), dir)
+			"--history-dir", histories[s], "--log-file", filepath.Join(data, "service.log"), dir)
 		if s != "c" {
 			runnel("service", "start", "--name", name(s))
 		}
@@ -109,7 +125,7 @@ func TestUpdateRealServices(t *testing.T) {
 
 	u := updater{installed: "v1.2.0", program: func() (string, error) { return target, nil }, services: windowsServices{},
 		console: func(io.Reader) bool { return true }, versionOf: update.ProgramVersion, formatsOf: update.ProgramFormats,
-		check: update.CheckProject, startWait: serviceStartWait}
+		check: update.CheckProject, diskFree: sysinfo.Disk, startWait: serviceStartWait}
 	for _, s := range []string{"a", "b"} {
 		if err := u.waitFor(t.Context(), service{serviceStatus: serviceStatus{Name: name(s), Options: map[string]string{"port": fmt.Sprint(ports[s])}}}, "v1.2.0"); err != nil {
 			t.Fatal(err)
@@ -150,4 +166,18 @@ func TestUpdateRealServices(t *testing.T) {
 		t.Errorf("version that does not start: exit code %d\n%s\n%s", code, out, errOut)
 	}
 	check("v1.2.0")
+	// The broken version has changed the histories; the version before has its own again.
+	if n := strings.Count(out, "are missing in the run history"); n != 2 {
+		t.Errorf("%d histories restored, want 2:\n%s", n, out)
+	}
+	for _, s := range []string{"a", "b"} {
+		files, _ := filepath.Glob(filepath.Join(histories[s], "*", history.FileName))
+		if len(files) != 1 {
+			t.Fatalf("histories of %s: %v", s, files)
+		}
+		checkFormat(t, files[0], 1)
+		if h, err := u.services.Health(t.Context(), ports[s]); err != nil || !h.History.Writable {
+			t.Errorf("history of %s: %+v, %v", s, h, err)
+		}
+	}
 }

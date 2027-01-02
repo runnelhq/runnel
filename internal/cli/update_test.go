@@ -141,6 +141,7 @@ func withProgram(t *testing.T) (u updater, program, published string) {
 		check: func(context.Context, string, string, string) (update.ProjectCheck, error) {
 			return update.ProjectCheck{}, nil
 		},
+		diskFree:  func(string) (uint64, uint64, error) { return 1 << 40, 1 << 40, nil },
 		startWait: 100 * time.Millisecond,
 		console:   func(io.Reader) bool { return true },
 		versionOf: func(_ context.Context, program string) (string, error) {

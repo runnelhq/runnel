@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/runnelhq/runnel/internal/sysinfo"
 	"github.com/runnelhq/runnel/internal/update"
 	"github.com/runnelhq/runnel/internal/version"
 )
@@ -43,6 +44,7 @@ type updater struct {
 	versionOf func(ctx context.Context, program string) (string, error)
 	formatsOf func(ctx context.Context, program string) (update.Formats, error)
 	check     func(ctx context.Context, program, dir, environment string) (update.ProjectCheck, error)
+	diskFree  func(dir string) (free, total uint64, err error)
 	startWait time.Duration // how long a service may take until it answers
 }
 
@@ -74,7 +76,7 @@ type updateResult struct {
 func newUpdateCommand() *cobra.Command {
 	return updateCommand(updater{installed: version.Version, source: update.GitHub(version.Version), program: ownProgram,
 		services: windowsServices{}, console: isTerminal, versionOf: update.ProgramVersion, formatsOf: update.ProgramFormats,
-		check: update.CheckProject, startWait: serviceStartWait})
+		check: update.CheckProject, diskFree: sysinfo.Disk, startWait: serviceStartWait})
 }
 
 func updateCommand(u updater) *cobra.Command {
@@ -342,10 +344,11 @@ func (u updater) install(cmd *cobra.Command, p *printer, program string, service
 	if got != archive.Version {
 		return res, update.Rejected("the program in %s names version %q, expected %s", archive.Name, got, archive.Version)
 	}
-	if err := u.checkServices(ctx, p, program, staged.Path(), archive.Version, services); err != nil {
+	data, err := u.checkServices(ctx, p, program, staged.Path(), archive.Version, services)
+	if err != nil {
 		return res, fmt.Errorf("the update failed, %s is unchanged: %w", u.installed, err)
 	}
-	res.Restarted, err = u.exchange(ctx, p, services, exchange{to: archive.Version, do: staged.Install, undo: func() error { return update.Undo(program) }})
+	res.Restarted, err = u.exchange(ctx, p, services, exchange{to: archive.Version, do: staged.Install, undo: func() error { return update.Undo(program) }, files: data.files})
 	if err != nil {
 		return res, fmt.Errorf("the update failed: %w", err)
 	}
@@ -354,7 +357,12 @@ func (u updater) install(cmd *cobra.Command, p *printer, program string, service
 	if running, err := u.running(); err == nil && archive.OlderThan(running) {
 		back = filepath.Base(res.Kept) // the older version may not have "runnel update"
 	}
-	p.printf("Updated Runnel from %s to %s. The previous program is %s; \"%s update --rollback\" returns to it.\n", res.Previous, res.Installed, res.Kept, back)
+	p.printf("Updated Runnel from %s to %s. The previous program is %s; ", res.Previous, res.Installed, res.Kept)
+	if data.changed {
+		p.printf("--rollback does not return to it,\nbecause it cannot read the run history or state that %s writes.\n", res.Installed)
+	} else {
+		p.printf("\"%s update --rollback\" returns to it.\n", back)
+	}
 	p.printf("A \"runnel serve\" or \"runnel run\" that is still running keeps the old version until it ends.\n")
 	return res, nil
 }
@@ -392,11 +400,12 @@ func (u updater) goBack(cmd *cobra.Command, p *printer, program string, services
 	if err := confirm(ctx, p, cmd.InOrStdin(), fmt.Sprintf("Return to %s?", before)); err != nil {
 		return res, err
 	}
-	if err := u.checkServices(ctx, p, program, kept, before, services); err != nil {
+	data, err := u.checkServices(ctx, p, program, kept, before, services)
+	if err != nil {
 		return res, fmt.Errorf("the rollback failed, %s is unchanged: %w", u.installed, err)
 	}
 	swap := func() error { return update.Exchange(program) }
-	if res.Restarted, err = u.exchange(ctx, p, services, exchange{to: before, do: swap, undo: swap}); err != nil {
+	if res.Restarted, err = u.exchange(ctx, p, services, exchange{to: before, do: swap, undo: swap, files: data.files}); err != nil {
 		return res, fmt.Errorf("the rollback failed: %w", err)
 	}
 	res.Updated, res.Installed, res.Kept = true, before, kept

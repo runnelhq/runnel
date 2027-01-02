@@ -274,6 +274,8 @@ Ausgaben von Runnel (Annahme 1).
     Herkunftsprüfung (Stufe 2) trägt das die Person, die bestätigt.
   - Mit Windows-Diensten (S169c) braucht der Befehl Administratorrechte, und die neue exe läuft schon vor dem Tausch damit
     (`version`, `validate`), nach Prüfsumme und Rückfrage. Betroffen sind nur Dienste, deren Programm genau diese exe ist.
+  - Sicherungen von Historie und Zustand (S169d) enthalten Daten von Läufen. Sie liegen nur während des Updates neben dem
+    Original, im selben geschützten Ordner und mit dessen Rechten, und werden danach gelöscht.
   - Runnel fordert keine Rechte an; weder API noch Editor noch Trigger starten ein Update.
   - Tests der Ablehnungen in `internal/update/archive_test.go` und `internal/cli/update_test.go` (falsche Prüfsumme, fehlende
     Zeile, andere Version, zu groß, Zeitlimit, fremder Host, ohne Konsole); Fuzzing `FuzzNewArchive`.

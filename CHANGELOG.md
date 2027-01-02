@@ -12,7 +12,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Runnel aktualisieren:** `runnel update` lädt die neueste Version, prüft sie mit `SHA256SUMS`, fragt nach und tauscht das
   Programm. `--version` nimmt eine bestimmte Version, `--from` ein Archiv vom Datenträger, `--prerelease` auch
   Vorabversionen; `--rollback` kehrt zum vorigen Programm zurück. Windows-Dienste, die dieses Programm starten, hält der Befehl an und
-  startet sie neu; läuft einer mit der neuen Version nicht, kommt die alte von selbst zurück.
+  startet sie neu; läuft einer mit der neuen Version nicht, kommt die alte von selbst zurück, mit Run-Historie und Zustand in
+  ihrem Format.
 - `runnel version --json` nennt unter `formats` die Versionen der Dateiformate von Run-Historie und Zustand.
 - **Nach einer neuen Version sehen:** `runnel update --check` nennt die installierte und die neueste Version und ändert
   nichts. Exit-Code 4 heißt, dass es eine neuere gibt. Runnel sucht nie von selbst.
