@@ -97,29 +97,32 @@ func expandNameAt(v, orig any, path []string, field string, values map[string]an
 			return v, false, nil
 		}
 		o, _ := orig.([]any)
-		var c []any
-		for i, e := range x {
-			var oe any
-			if i < len(o) {
-				oe = o[i]
-			}
-			n, changed, err := expandNameAt(e, oe, path[1:], field+"["+strconv.Itoa(i)+"]", values)
-			if err != nil {
-				return v, false, err
-			}
-			if changed && c == nil {
-				c = slices.Clone(x)
-			}
-			if c != nil {
-				c[i] = n
-			}
-		}
-		if c == nil {
-			return v, false, nil
-		}
-		return c, true, nil
+		return expandNamesIn(x, o, path[1:], field, values)
 	}
 	return v, false, nil
+}
+
+// expandNamesIn is expandNameAt for each entry of a list; path is that below the entries.
+func expandNamesIn(list, orig []any, path []string, field string, values map[string]any) (_ any, changed bool, _ error) {
+	out := list
+	for i, e := range list {
+		var oe any
+		if i < len(orig) {
+			oe = orig[i]
+		}
+		n, c, err := expandNameAt(e, oe, path, field+"["+strconv.Itoa(i)+"]", values)
+		if err != nil {
+			return list, false, err
+		}
+		if !c {
+			continue
+		}
+		if !changed {
+			out, changed = slices.Clone(list), true
+		}
+		out[i] = n
+	}
+	return out, changed, nil
 }
 
 func join(field, name string) string {

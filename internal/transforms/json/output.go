@@ -211,6 +211,7 @@ func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	return nil
 }
 
+// write writes the records of in to f and returns their number.
 func (t *output) write(ctx context.Context, f *os.File, in <-chan transform.Batch, out *transform.Output) (int64, error) {
 	w := bufio.NewWriterSize(f, 64*1024)
 	nd := t.ndjson()
@@ -226,15 +227,8 @@ func (t *output) write(ctx context.Context, f *os.File, in <-chan transform.Batc
 				}
 				continue
 			}
-			sep := "\n"
-			if !nd {
-				sep = map[bool]string{true: "[\n", false: ",\n"}[n == 0]
-			}
-			if n > 0 || !nd {
-				if _, err := w.WriteString(sep); err != nil {
-					return n, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
-				}
-			}
+			// An error of the first write is returned by the second one too.
+			_, _ = w.WriteString(before(n, nd))
 			if _, err := w.Write(buf.Bytes()); err != nil {
 				return n, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
 			}
@@ -247,22 +241,37 @@ func (t *output) write(ctx context.Context, f *os.File, in <-chan transform.Batc
 	if err := ctx.Err(); err != nil {
 		return n, err
 	}
-	end := "\n"
-	switch {
-	case !nd && n == 0:
-		end = "[]\n"
-	case !nd:
-		end = "\n]\n"
-	case n == 0:
-		end = ""
-	}
-	if _, err := w.WriteString(end); err != nil {
-		return n, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
-	}
+	_, _ = w.WriteString(end(n, nd)) // Flush returns its error
 	if err := w.Flush(); err != nil {
 		return n, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
 	}
 	return n, nil
+}
+
+// before is the text before the next object after n objects, nd for NDJSON.
+func before(n int64, nd bool) string {
+	switch {
+	case nd && n == 0:
+		return ""
+	case nd:
+		return "\n"
+	case n == 0:
+		return "[\n"
+	}
+	return ",\n"
+}
+
+// end is the text after the last one of n objects.
+func end(n int64, nd bool) string {
+	switch {
+	case nd && n == 0:
+		return ""
+	case nd:
+		return "\n"
+	case n == 0:
+		return "[]\n"
+	}
+	return "\n]\n"
 }
 
 // object writes a record as a JSON object, its keys in the order of the fields.

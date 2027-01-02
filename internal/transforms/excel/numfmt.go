@@ -46,59 +46,69 @@ var dateLetters = map[string]string{
 	"SSS": "000", "a": "AM/PM",
 }
 
+// dateCode returns the Excel code of a date pattern, or why Excel cannot show it.
 func dateCode(pattern string, parts []expr.DatePart) (string, error) {
-	fail := func(why string) (string, error) {
-		return "", fmt.Errorf("date pattern %q: %s; set excelFormat with a number format of Excel instead", pattern, why)
-	}
-	has := func(letters ...string) bool {
-		for _, p := range parts {
-			if slices.Contains(letters, p.Letters) {
-				return true
-			}
-		}
-		return false
-	}
-	switch {
-	case has("XXX", "Z"):
-		return fail("Excel has no time zones")
-	case has("HH") && has("a"):
-		return fail("Excel shows HH with a as 12-hour time; use hh with a")
-	case has("hh", "h") && !has("a"):
-		return fail("Excel shows hh without a as 24-hour time; use HH, or add a")
-	}
+	why := clockConflict(parts)
 	var b strings.Builder
 	prev := "" // letters of the previous part with letters
 	for i, p := range parts {
+		if why != "" {
+			break
+		}
 		if p.Letters == "" {
-			for _, r := range p.Text {
-				if strings.ContainsRune(" .,:/-", r) {
-					b.WriteRune(r)
-				} else {
-					b.WriteString(`\` + string(r)) // any other character as itself
-				}
-			}
+			writeLiteral(&b, p.Text)
 			continue
 		}
-		// Excel reads m and mm as minutes after hours or before seconds, else as months.
-		minutes := strings.HasPrefix(prev, "h") || strings.HasPrefix(prev, "H") || strings.HasPrefix(next(parts, i), "s")
-		switch p.Letters {
-		case "mm", "m":
-			if !minutes {
-				return fail("Excel shows minutes only after hours or before seconds")
-			}
-		case "MM", "M":
-			if minutes {
-				return fail("Excel shows a month after hours or before seconds as minutes")
-			}
-		case "SSS":
-			if prev != "ss" || i == 0 || parts[i-1].Text != "." {
-				return fail("Excel shows milliseconds only as ss.SSS")
-			}
-		}
+		why = partConflict(parts, i, prev)
 		b.WriteString(dateLetters[p.Letters])
 		prev = p.Letters
 	}
+	if why != "" {
+		return "", fmt.Errorf("date pattern %q: %s; set excelFormat with a number format of Excel instead", pattern, why)
+	}
 	return b.String(), nil
+}
+
+// clockConflict says why Excel cannot show the time zone or the hours of a pattern.
+func clockConflict(parts []expr.DatePart) string {
+	has := func(letters ...string) bool {
+		return slices.ContainsFunc(parts, func(p expr.DatePart) bool { return slices.Contains(letters, p.Letters) })
+	}
+	switch {
+	case has("XXX", "Z"):
+		return "Excel has no time zones"
+	case has("HH") && has("a"):
+		return "Excel shows HH with a as 12-hour time; use hh with a"
+	case has("hh", "h") && !has("a"):
+		return "Excel shows hh without a as 24-hour time; use HH, or add a"
+	}
+	return ""
+}
+
+// partConflict says why Excel would show part i as something else; prev are the letters
+// of the previous part with letters.
+func partConflict(parts []expr.DatePart, i int, prev string) string {
+	// Excel reads m and mm as minutes after hours or before seconds, else as months.
+	minutes := strings.HasPrefix(prev, "h") || strings.HasPrefix(prev, "H") || strings.HasPrefix(next(parts, i), "s")
+	switch letters := parts[i].Letters; {
+	case (letters == "mm" || letters == "m") && !minutes:
+		return "Excel shows minutes only after hours or before seconds"
+	case (letters == "MM" || letters == "M") && minutes:
+		return "Excel shows a month after hours or before seconds as minutes"
+	case letters == "SSS" && (prev != "ss" || i == 0 || parts[i-1].Text != "."):
+		return "Excel shows milliseconds only as ss.SSS"
+	}
+	return ""
+}
+
+// writeLiteral writes text between the letters of a pattern as itself.
+func writeLiteral(b *strings.Builder, text string) {
+	for _, r := range text {
+		if !strings.ContainsRune(" .,:/-", r) {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
 }
 
 // next returns the letters of the next part with letters after i.
