@@ -118,7 +118,7 @@ func TestTestExamples(t *testing.T) {
 
 func compareTestGolden(t *testing.T, golden, got string) {
 	t.Helper()
-	if *update {
+	if *updateGolden {
 		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
 		}

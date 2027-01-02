@@ -308,7 +308,14 @@ gh attestation verify runnel_1.0.0_windows_amd64.zip --repo runnelhq/runnel
 ### Aktualisieren
 
 Ein Update tauscht nur die `runnel.exe`; der Editor steckt in ihr. Projektordner, Logs und Zertifikate bleiben, wo sie
-sind. Ein `runnel update` ist geplant (Backlog), bis dahin geht es so:
+sind.
+
+`runnel update --check` fragt bei GitHub nach, ob es eine neuere Version gibt, und ändert nichts. Gemeint ist die neueste
+stabile Version derselben Major-Version; `--prerelease` bezieht Vorabversionen ein, `--json` gibt das Ergebnis als JSON aus.
+Exit-Code 0: aktuell, 4: neuere Version vorhanden, 2: nicht geprüft (z. B. GitHub nicht erreichbar). Eine geplante Aufgabe
+kann damit neue Versionen melden. Runnel sucht nie von selbst.
+
+Installieren wird `runnel update` später auch, bis dahin geht es so:
 
 **1. Laden und prüfen.** Das ZIP der neuen Version und `SHA256SUMS` aus den
 [Releases](https://github.com/runnelhq/runnel/releases) laden. Die Prüfsumme muss mit der Zeile in `SHA256SUMS`

@@ -113,6 +113,8 @@ func TestCLIOutputGoldens(t *testing.T) {
 				Diffs:     []testrun.Diff{{Transform: "write", Row: 1, Kind: testrun.DiffMissing, Expected: map[string]any{"nr": 1}}},
 				DiffCount: 1, Updated: []testrun.Updated{{Transform: "write", File: "tests/data/large.csv"}}},
 		}, Passed: 1, Failed: 2, Errors: 1, Updated: 1},
+		"cli-update-check.golden.json": updateCheck{Installed: "v1.2.0", Latest: "v1.3.0-rc.1", UpdateAvailable: true, Prerelease: true,
+			URL: "https://github.com/runnelhq/runnel/releases/tag/v1.3.0-rc.1"},
 		"cli-service-install.golden.json": installResult{Name: "runnel", Project: `D:\flows`, Created: true, Changed: true,
 			Changes: []string{"account"}, Restarted: true, State: "running"},
 		"cli-service-status.golden.json": serviceStatus{Name: "runnel", DisplayName: "Runnel", Description: "Runnel triggers",
@@ -141,6 +143,7 @@ func TestCLIOutputGoldensComplete(t *testing.T) {
 		{"cli-state-get.golden.json", state.Value{}},
 		{"cli-version.golden.json", version.Info{}},
 		{"cli-test.golden.json", testReport{}},
+		{"cli-update-check.golden.json", updateCheck{}},
 		{"cli-service-install.golden.json", installResult{}},
 		{"cli-service-status.golden.json", serviceStatus{}},
 	} {
