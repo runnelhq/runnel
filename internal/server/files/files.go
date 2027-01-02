@@ -18,6 +18,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/transform"
@@ -94,7 +95,7 @@ func (api *API) Project(w http.ResponseWriter, _ *http.Request) {
 func (api *API) Tree(w http.ResponseWriter, _ *http.Request) {
 	tree := &Entry{Name: filepath.Base(api.Proj.Dir), Path: "", Type: "dir"}
 	dirs := map[string]*Entry{".": tree}
-	err := fs.WalkDir(api.Proj.Root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+	err := paths.WalkProject(api.Proj.Root.FS(), func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if p == "." {
 				return err
@@ -106,12 +107,6 @@ func (api *API) Tree(w http.ResponseWriter, _ *http.Request) {
 			return fs.SkipDir
 		}
 		if p == "." {
-			return nil
-		}
-		if strings.HasPrefix(d.Name(), ".") || d.Type()&fs.ModeSymlink != 0 {
-			if d.IsDir() {
-				return fs.SkipDir
-			}
 			return nil
 		}
 		e := &Entry{Name: d.Name(), Path: p, Type: "file"}

@@ -8,7 +8,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"io/fs"
 	"net/http"
 	"os"
@@ -18,6 +17,7 @@ import (
 	"sync"
 
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
@@ -144,19 +144,13 @@ func ETag(data []byte) string {
 // folder that cannot be read. Files that cannot be read are skipped: lists show what they find, validate reports broken files.
 func (f *Folder) WalkYAML(fn func(path string, data []byte)) (truncated bool, err error) {
 	files := 0
-	err = fs.WalkDir(f.Root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+	err = paths.WalkProject(f.Root.FS(), func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if p == "." {
 				return err
 			}
 			truncated = true
 			return fs.SkipDir
-		}
-		if p != "." && (strings.HasPrefix(d.Name(), ".") || d.Type()&fs.ModeSymlink != 0) {
-			if d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
 		}
 		ext := strings.ToLower(path.Ext(p))
 		if d.IsDir() || (ext != ".yaml" && ext != ".yml") {
@@ -177,9 +171,6 @@ func (f *Folder) WalkYAML(fn func(path string, data []byte)) (truncated bool, er
 		fn(p, data)
 		return nil
 	})
-	if errors.Is(err, fs.SkipAll) {
-		err = nil
-	}
 	return truncated, err
 }
 

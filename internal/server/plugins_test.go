@@ -325,6 +325,20 @@ func TestPluginsUsesInComposite(t *testing.T) {
 	}
 }
 
+// When not all files were searched, the uses may be incomplete: the answer says so.
+func TestPluginsUsesTruncated(t *testing.T) {
+	dir, s := newProject(t)
+	writeDemoPlugin(t, dir, "db.example.com")
+	if getPlugins(t, s).Plugins[0].Truncated {
+		t.Error("truncated in a small project")
+	}
+	defer func(n int) { s.proj.ScanFiles = n }(s.proj.ScanFiles)
+	s.proj.ScanFiles = 1
+	if !getPlugins(t, s).Plugins[0].Truncated {
+		t.Error("the limit of the search is not reported")
+	}
+}
+
 // approvalsFile returns the file of the user's approvals, which writeDemoPlugin moved to
 // a folder of the test.
 func approvalsFile(t *testing.T) string {

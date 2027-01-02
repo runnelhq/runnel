@@ -18,6 +18,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/textenc"
 )
 
@@ -117,7 +118,7 @@ func Compile(o Options) (*regexp.Regexp, error) {
 }
 
 // Search searches the text files of fsys, which is the project folder, in the order of
-// fs.WalkDir. Hidden files and folders, symbolic links and binary files are left out.
+// paths.WalkProject. Hidden files and folders, symbolic links and binary files are left out.
 // ctx ends the search early (e.g. a time limit); the result then counts as truncated.
 func Search(ctx context.Context, fsys fs.FS, o Options, lim Limits) (Result, error) {
 	re, err := Compile(o)
@@ -129,19 +130,13 @@ func Search(ctx context.Context, fsys fs.FS, o Options, lim Limits) (Result, err
 		return Result{}, err
 	}
 	res := Result{Files: []File{}}
-	err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+	err = paths.WalkProject(fsys, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil //nolint:nilerr // an unreadable folder is skipped
 		}
 		if ctx.Err() != nil {
 			res.Truncated = true
 			return fs.SkipAll
-		}
-		if p != "." && (strings.HasPrefix(d.Name(), ".") || d.Type()&fs.ModeSymlink != 0) {
-			if d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
 		}
 		if d.IsDir() || !d.Type().IsRegular() || binaryName(p) || !filter.Match(p) {
 			return nil
@@ -168,9 +163,6 @@ func Search(ctx context.Context, fsys fs.FS, o Options, lim Limits) (Result, err
 		}
 		return nil
 	})
-	if errors.Is(err, fs.SkipAll) {
-		err = nil
-	}
 	return res, err
 }
 

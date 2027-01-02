@@ -162,3 +162,14 @@ test("trusting a plugin brings its types into the palette and the panel without 
   // Without a category the action is grouped by its plugin.
   await expect(page.getByRole("region", { name: "Palette" }).getByRole("group", { name: "Plugin: demo" })).toContainText("demo.echo");
 });
+
+test("the overview says when not all files of the project were searched", async ({ page }) => {
+  await page.route("**/api/v1/plugins", async (route) => {
+    const info = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...info, plugins: info.plugins.map((p: object) => ({ ...p, uses: [], truncated: true })) } });
+  });
+  await openPlugin(page);
+  const used = view(page).getByRole("region", { name: "Used by" });
+  await expect(used).toContainText("No use found.");
+  await expect(used).toContainText("not all files were searched");
+});
