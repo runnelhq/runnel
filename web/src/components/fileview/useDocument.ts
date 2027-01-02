@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchFile, saveFile } from "../../files";
 import { useReloads } from "../../load";
 import { validate, type Validation } from "../../workflow";
-import { applyWaiting } from "../properties/types";
+import { createWaiting } from "../properties/types";
 import { checkWithRetries, createDocument, docOf, emptyView, isDirty } from "./document";
 import type { FileHandle } from "./types";
 
@@ -16,7 +16,10 @@ export function useDocument(
   onRegister: (path: string, handle: FileHandle | null) => void,
 ) {
   const [view, setView] = useState(emptyView);
-  const file = useMemo(() => createDocument(path, { fetchFile, saveFile, applyWaiting }, setView), [path]);
+  const { file, waiting } = useMemo(() => {
+    const waiting = createWaiting();
+    return { file: createDocument(path, { fetchFile, saveFile, applyWaiting: waiting.apply }, setView), waiting };
+  }, [path]);
   const doc = docOf(view);
   const dirty = isDirty(view);
 
@@ -38,6 +41,8 @@ export function useDocument(
     doc,
     dirty,
     docRef: file.docRef,
+    /** The fields of this file that still wait for the pause, for WaitingInputs. */
+    waiting,
     load: file.load,
     setText: file.setText,
     runEdit: file.runEdit,

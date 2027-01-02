@@ -374,6 +374,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+APIPrefix+"/connections", s.editAPI.Connections)
 	mux.HandleFunc("POST "+APIPrefix+"/connections/{name}/test", s.editAPI.TestConnection)
 	mux.HandleFunc("POST "+APIPrefix+"/forms/edit", s.editAPI.EditForm)
+	mux.HandleFunc("POST "+APIPrefix+"/forms/insert", s.editAPI.InsertField)
 	mux.HandleFunc("GET "+APIPrefix+"/secrets", s.secretAPI.List)
 	mux.HandleFunc("PUT "+APIPrefix+"/secrets/{name}", s.secretAPI.Set)
 	mux.HandleFunc("DELETE "+APIPrefix+"/secrets/{name}", s.secretAPI.Delete)

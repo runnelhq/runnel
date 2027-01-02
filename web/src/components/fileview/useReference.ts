@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { blocksOf, useProjectFiles } from "../../files";
 import { useCatalog } from "../../catalog";
 import type { FileKind } from "../../files";
-import { insertField, useSchema } from "../../reference";
+import { insertField, useSchema, type Inserted } from "../../reference";
 import type { GraphKind } from "../../workflow";
 import type { AssistContext } from "../../yamlAssist";
 import type { ReferenceAction, ReferenceTarget } from "../ReferencePanel";
-import type { Doc, History } from "./types";
+import type { RunEdit } from "../../forms";
+import type { Doc } from "./types";
 
 /**
  * The reference (E18b): which file it helps with, and its requests to this file (go to a line, insert a
@@ -23,10 +24,10 @@ export function useReference(opts: {
   onReference?: (target: ReferenceTarget | null) => void;
   request?: { seq: number; action: ReferenceAction } | null;
   flushTyping: RefObject<(() => void) | null>;
-  setText: (next: string, history: History) => void;
+  runEdit: RunEdit;
   showInYAML: (line: number, from?: number, to?: number) => void;
 }): AssistContext {
-  const { path, active, fileKind, graphKind, doc, docRef, environments, onReference, request, flushTyping, setText, showInYAML } = opts;
+  const { path, active, fileKind, graphKind, doc, docRef, environments, onReference, request, flushTyping, runEdit, showInYAML } = opts;
   const refKind =
     fileKind === "project" || fileKind === "environment" || fileKind === "trigger" || fileKind === "connection" || fileKind === "test" ? fileKind : null;
   const refSchema = useSchema(refKind);
@@ -58,11 +59,11 @@ export function useReference(opts: {
     const a = req.action;
     if (a.op === "goto") return showInYAML(a.line, a.from, a.to);
     flushTyping.current?.();
-    const text = docRef.current.text;
-    const ins =
-      a.op === "insert" ? insertField(text, a.parent, a.key, a.schema) : insertField(text, "variables", a.name, { type: "string" });
-    setText(ins.text, "push");
-    showInYAML(ins.line, ins.from, ins.to);
-  }, [request, doc, docRef, flushTyping, setText, showInYAML]);
+    const [parent, key, schema] = a.op === "insert" ? [a.parent, a.key, a.schema] : ["variables", a.name, { type: "string" }];
+    let ins: Inserted | undefined;
+    void runEdit(async (text) => (ins = await insertField(path, text, parent, key, schema)).content).then(() => {
+      if (ins) showInYAML(ins.line, ins.from, ins.to);
+    });
+  }, [request, doc, docRef, path, flushTyping, runEdit, showInYAML]);
   return assist;
 }

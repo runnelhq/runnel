@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Schema } from "./catalog";
-import { fieldLines, insertField, missingIn, missingSecrets, placeholder, secretProblems, shortText, typeLabel, type SecretsInfo, type VariableInfo } from "./reference";
+import { fieldLines, missingIn, missingSecrets, placeholder, secretProblems, shortText, typeLabel, type SecretsInfo, type VariableInfo } from "./reference";
 
 describe("secretProblems", () => {
   const info: SecretsInfo = {
@@ -140,44 +140,5 @@ describe("fieldLines", () => {
       "with.auth.hmac.header": 6,
       enabled: 8,
     });
-  });
-});
-
-describe("insertField", () => {
-  it("adds a top-level field at the end and selects its value", () => {
-    const r = insertField("kind: Trigger\nenabled: false\n", "", "description", { type: "string" });
-    expect(r.text).toBe('kind: Trigger\nenabled: false\ndescription: ""\n');
-    expect([r.line, r.from, r.to]).toEqual([3, 14, 14]);
-  });
-
-  it("adds a field as the last entry of its block, before empty lines", () => {
-    const r = insertField("with:\n  a: 1\n\nenabled: true\n", "with", "b", { type: "integer", default: 2 });
-    expect(r.text).toBe("with:\n  a: 1\n  b: 2\n\nenabled: true\n");
-    expect([r.line, r.from, r.to]).toEqual([3, 5, 6]);
-  });
-
-  it("creates a missing block and keeps CRLF", () => {
-    const r = insertField("kind: Environment\r\n", "variables", "BASE", { type: "object" });
-    expect(r.text).toBe("kind: Environment\r\nvariables:\r\n  BASE:\r\n    \r\n");
-    expect([r.line, r.from, r.to]).toEqual([4, 4, 4]);
-  });
-
-  it("adds a field to a block written in one line", () => {
-    const number: Schema = { type: "integer", default: 2 };
-    const text = (t: string, parent: string, s = number) => {
-      const r = insertField(t, parent, "b", s);
-      return [r.text, r.text.split("\n")[r.line - 1].slice(r.from, r.to)];
-    };
-    expect(text("with: { a: 1 }\nx: 1\n", "with")).toEqual(["with: { a: 1, b: 2 }\nx: 1\n", "2"]);
-    expect(text("with: {}  # none yet\n", "with")).toEqual(["with: { b: 2 }  # none yet\n", "2"]);
-    expect(text("with:\n  auth: { type: basic, }\n", "with.auth", { type: "string" })).toEqual(['with:\n  auth: { type: basic, b: "" }\n', ""]);
-    expect(text("with: { a: { c: 1 } }\n", "with", { type: "object" })).toEqual(["with: { a: { c: 1 }, b: {} }\n", ""]);
-  });
-
-  it("adds a field in a deeper block", () => {
-    const text = "with:\n  auth:\n    hmac:\n      secret: x\n  path: /a\n";
-    const r = insertField(text, "with.auth.hmac", "header", { type: "string", examples: ["X-Signature"] });
-    expect(r.text).toBe("with:\n  auth:\n    hmac:\n      secret: x\n      header: X-Signature\n  path: /a\n");
-    expect(r.line).toBe(5);
   });
 });

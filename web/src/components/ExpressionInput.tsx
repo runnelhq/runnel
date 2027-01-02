@@ -25,7 +25,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { describe, extraRoots, scan, suggest, tokens, type ExprContext, type Located, type TokenKind } from "../expressions";
-import { applyDelay, ReadOnly, waitForPause } from "./properties/types";
+import { applyDelay, ReadOnly, WaitingInputs } from "./properties/types";
 import { LargerIcon } from "./Icons";
 import { IconButton } from "./ui/Button";
 
@@ -289,6 +289,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
   const literal = props.literal ?? false;
   const committed = useRef(props.value);
   const readOnly = useContext(ReadOnly);
+  const waiting = useContext(WaitingInputs);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // The editor is created again only for these four; value, problems and context follow in the effects below.
@@ -384,7 +385,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
       v.dispatch({ selection: { anchor: v.state.doc.length } });
     }
     // Saving applies a change still waiting for the pause (#556).
-    const done = waitForPause(() => {
+    const done = waiting.add(() => {
       if (timer.current && !large) commit();
     });
     return () => {
@@ -395,7 +396,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
       v.destroy();
       view.current = null;
     };
-  }, [props.multiline, large, literal, readOnly]);
+  }, [props.multiline, large, literal, readOnly, waiting]);
 
   // Changes from outside (e.g. after undo or a reload) replace the text unless it is being edited.
   useEffect(() => {

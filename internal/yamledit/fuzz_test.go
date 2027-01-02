@@ -55,6 +55,36 @@ func FuzzExtractSelection(f *testing.F) {
 	})
 }
 
+// FuzzInsertField: inserting a field never makes the editor panic, keeps all other lines but
+// one, and the part to select lies in the text.
+func FuzzInsertField(f *testing.F) {
+	f.Add("with:\n  a: 1\n", "with", "b", "2", "")
+	f.Add("with: { a: { c: 1, }, }  # x\n", "with.a", "b", "", "map")
+	f.Add("# x\r\nwith:\r\n", "with.auth.hmac", "b", "\"\"", "list")
+	f.Fuzz(func(t *testing.T, text, parent, key, value, block string) {
+		r, err := InsertField("a.trigger.yaml", []byte(text), NewField{Parent: parent, Key: key, Text: value, Block: block})
+		if err != nil {
+			return
+		}
+		lines := strings.Split(strings.ReplaceAll(r.Content, "\r\n", "\n"), "\n")
+		if r.Line < 1 || r.Line > len(lines) || r.From < 0 || r.From > r.To || r.To > columns(lines[r.Line-1]) {
+			t.Fatalf("selection %d:%d-%d is not in\n%s", r.Line, r.From, r.To, r.Content)
+		}
+		kept := 0
+		old := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+		for _, l := range lines {
+			if kept < len(old) && l == old[kept] {
+				kept++
+			} else if kept+1 < len(old) && l == old[kept+1] {
+				kept += 2 // the line of a mapping in one line changed
+			}
+		}
+		if kept < len(old)-1 {
+			t.Fatalf("lines of\n%s\nare missing in\n%s", text, r.Content)
+		}
+	})
+}
+
 // FuzzMultilineText: a text set in the editor is read back exactly.
 func FuzzMultilineText(f *testing.F) {
 	for _, text := range multilineTexts {

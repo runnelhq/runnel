@@ -15,6 +15,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Konnten in einem großen Projekt nicht alle Dateien durchsucht werden, steht das jetzt dabei.
 - **`runnel run` mit einer Pipeline, die sich selbst aufruft:** Außerhalb des Projektordners gestartet, nannte die Meldung
   den Aufruf doppelt. Jetzt ist sie dieselbe wie im Editor.
+- **„Insert“ in der Reference:** Ein Feld kommt auch in Blöcken, die in einer Zeile stehen (`auth: { type: … }`), und in
+  anders eingerückten Dateien an die richtige Stelle. Lässt sich die Datei nicht lesen, steht das dabei.
 
 ## v1.2.0 – 2027-01-01
 

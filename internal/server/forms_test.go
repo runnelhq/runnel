@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/server/editing"
+	"github.com/runnelhq/runnel/internal/yamledit"
 )
 
 // POST /forms/edit (S39c2a): reads a connection for the form and sets one field
@@ -39,6 +40,27 @@ func TestEditConnectionForm(t *testing.T) {
 	}
 	expect(t, do(t, s, "POST", "/api/v1/forms/edit", `{"path":"../x.yaml","content":""}`), http.StatusBadRequest, "")
 	expect(t, do(t, s, "POST", "/api/v1/forms/edit", body(""), "Origin", "http://evil.example"), http.StatusForbidden, "other origins")
+}
+
+// POST /forms/insert: adds a field of the reference and says what to select.
+func TestInsertField(t *testing.T) {
+	_, s := newProject(t)
+	post := func(path, content, field string) string {
+		b, _ := json.Marshal(map[string]any{"path": path, "content": content, "field": json.RawMessage(field)})
+		return string(b)
+	}
+	const url = "/api/v1/forms/insert"
+	for _, path := range []string{"project.yaml", "environments/a.environment.yaml", "connections/a.connection.yaml", "triggers/a.trigger.yaml", "tests/a.test.yaml"} {
+		rec := do(t, s, "POST", url, post(path, "with: { a: 1 }\n", `{"parent":"with","key":"b","text":"2"}`))
+		var res yamledit.InsertedField
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res != (yamledit.InsertedField{Content: "with: { a: 1, b: 2 }\n", Line: 1, From: 17, To: 18}) {
+			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
+		}
+	}
+	expect(t, do(t, s, "POST", url, post("workflows/a.workflow.yaml", "", `{"key":"b"}`)), http.StatusBadRequest, "fields can only be inserted into")
+	expect(t, do(t, s, "POST", url, post("../project.yaml", "", `{"key":"b"}`)), http.StatusBadRequest, "")
+	expect(t, do(t, s, "POST", url, post("project.yaml", "name: [", `{"key":"b"}`)), http.StatusBadRequest, "project.yaml:1")
+	expect(t, do(t, s, "POST", url, post("project.yaml", "", `{"key":"b"}`), "Origin", "http://evil.example"), http.StatusForbidden, "other origins")
 }
 
 // The form of a trigger (E20a): the fields as written, the schedule in words with the

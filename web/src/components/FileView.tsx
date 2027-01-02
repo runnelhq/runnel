@@ -7,7 +7,7 @@ import type { BottomTab } from "./BottomPanel";
 import type { TestResult } from "./ConnectionForm";
 import { preloadFields } from "./lazy";
 import { MatchFlash } from "./SearchPanel";
-import type { OnErrorChoices } from "./properties/types";
+import { WaitingInputs, type OnErrorChoices } from "./properties/types";
 import { compositeFile } from "../catalog";
 import { useTestFile } from "./fileview/useTestFile";
 import { runTarget } from "./fileview/FileBar";
@@ -79,7 +79,7 @@ export function FileView(props: FileViewProps) {
   );
 
   const file = useDocument(path, onDirty, onRegister);
-  const { state, doc, docRef, setText, doUndo, doRedo, save, setEditError, flushTyping } = file;
+  const { state, doc, docRef, doUndo, doRedo, save, setEditError, flushTyping } = file;
   const test = useTestFile({ path, isTest, save, reload: () => file.load(true), setEditError });
   const plugin = usePluginFile({ path, isPlugin: traits.isPlugin, block: blockPlugin, etag: doc?.etag, setEditError });
   const { pluginInfo } = plugin;
@@ -217,7 +217,7 @@ export function FileView(props: FileViewProps) {
     onReference: props.onReference,
     request: props.request,
     flushTyping,
-    setText,
+    runEdit: readOnly ? refuseEdit : file.runEdit,
     showInYAML,
   });
 
@@ -276,7 +276,7 @@ export function FileView(props: FileViewProps) {
     openExpression,
   };
   return (
-    <>
+    <WaitingInputs value={file.waiting}>
       <FileHeader fv={fv} />
       <div className="flex min-h-0 flex-1">
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -287,7 +287,7 @@ export function FileView(props: FileViewProps) {
       <FileSide fv={fv} />
       </div>
       <FileViewDialogs fv={fv} />
-    </>
+    </WaitingInputs>
   );
 }
 

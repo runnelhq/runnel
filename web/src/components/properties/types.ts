@@ -96,21 +96,31 @@ export interface LinkChange {
 /** Pause after typing before a change is applied (decision for mockup E7). */
 export const applyDelay = 500;
 
-/** The fields of the open views, each applying its input if it still waits for the pause. */
-const waiting = new Set<() => void>();
+/** The fields of one file, each applying its input if it still waits for the pause. */
+export interface Waiting {
+  /** Adds a field to the inputs that saving the file applies first (#556); the result removes it again. */
+  add: (apply: () => void) => () => void;
+  /** Applies all inputs still waiting, e.g. before Ctrl+S saves the file. */
+  apply: () => void;
+}
 
-/** waitForPause adds a field to the inputs that saving applies first (#556); the result removes it again. */
-export function waitForPause(apply: () => void): () => void {
-  waiting.add(apply);
-  return () => {
-    waiting.delete(apply);
+export function createWaiting(): Waiting {
+  const fields = new Set<() => void>();
+  return {
+    add: (apply) => {
+      fields.add(apply);
+      return () => {
+        fields.delete(apply);
+      };
+    },
+    apply: () => {
+      for (const apply of [...fields]) apply();
+    },
   };
 }
 
-/** applyWaiting applies all inputs still waiting for the pause, e.g. before Ctrl+S saves the file. */
-export function applyWaiting() {
-  for (const apply of [...waiting]) apply();
-}
+/** The waiting fields of the file a field belongs to (FileView); outside of one, nothing applies them early. */
+export const WaitingInputs = createContext<Waiting>(createWaiting());
 
 /**
  * The panel shows a file that may not be changed (S129c: a composite action of a plugin):
