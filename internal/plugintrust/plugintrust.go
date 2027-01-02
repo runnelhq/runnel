@@ -16,13 +16,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/runnelhq/runnel/internal/filelock"
+	"github.com/runnelhq/runnel/internal/paths"
 )
 
 // Limits of the folder of a plugin for the hash; beyond them it is not loaded.
@@ -136,22 +135,6 @@ func Hash(dir string) (string, error) {
 	return "sha256:" + hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// projectKey is the absolute, cleaned project folder; on Windows compared without case.
-func projectKey(dir string) (string, error) {
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Clean(abs), nil
-}
-
-func sameProject(a, b string) bool {
-	if runtime.GOOS == "windows" {
-		return strings.EqualFold(a, b)
-	}
-	return a == b
-}
-
 // read returns the approvals of a file; a missing file has none.
 func read(path string) ([]Entry, error) {
 	if path == "" {
@@ -214,7 +197,7 @@ func (s Store) Check(projectDir, name, pluginDir string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	key, err := projectKey(projectDir)
+	project, err := filepath.Abs(projectDir)
 	if err != nil {
 		return Status{}, err
 	}
@@ -228,7 +211,7 @@ func (s Store) Check(projectDir, name, pluginDir string) (Status, error) {
 			return Status{}, err
 		}
 		for _, e := range entries {
-			if e.Plugin != name || !sameProject(e.Project, key) {
+			if e.Plugin != name || !paths.SameProject(e.Project, project) {
 				continue
 			}
 			if e.Hash == hash {
@@ -247,13 +230,13 @@ func (s Store) Trust(projectDir, name, version, hash string, service bool, now t
 	if err != nil {
 		return err
 	}
-	key, err := projectKey(projectDir)
+	project, err := filepath.Abs(projectDir)
 	if err != nil {
 		return err
 	}
 	return update(path, func(entries []Entry) ([]Entry, bool) {
-		entries = slices.DeleteFunc(entries, func(e Entry) bool { return e.Plugin == name && sameProject(e.Project, key) })
-		return append(entries, Entry{Project: key, Plugin: name, Version: version, Hash: hash, Trusted: now.UTC()}), true
+		entries = slices.DeleteFunc(entries, func(e Entry) bool { return e.Plugin == name && paths.SameProject(e.Project, project) })
+		return append(entries, Entry{Project: project, Plugin: name, Version: version, Hash: hash, Trusted: now.UTC()}), true
 	})
 }
 
@@ -263,11 +246,11 @@ func (s Store) Untrust(projectDir, name string, service bool) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	key, err := projectKey(projectDir)
+	project, err := filepath.Abs(projectDir)
 	if err != nil {
 		return false, err
 	}
-	given := func(e Entry) bool { return e.Plugin == name && sameProject(e.Project, key) }
+	given := func(e Entry) bool { return e.Plugin == name && paths.SameProject(e.Project, project) }
 	// Without an approval nothing is written, also no lock.
 	if entries, err := read(path); err != nil || !slices.ContainsFunc(entries, given) {
 		return false, err
@@ -296,7 +279,7 @@ func (s Store) file(service bool) (string, error) {
 // user and for the Windows service; nil where there is none (S52a). Whether they match the
 // files of the plugin now tells Check.
 func (s Store) Approvals(projectDir, name string) (user, service *Entry, err error) {
-	key, err := projectKey(projectDir)
+	project, err := filepath.Abs(projectDir)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -306,7 +289,7 @@ func (s Store) Approvals(projectDir, name string) (user, service *Entry, err err
 			return nil, err
 		}
 		for _, e := range entries {
-			if e.Plugin == name && sameProject(e.Project, key) {
+			if e.Plugin == name && paths.SameProject(e.Project, project) {
 				return &e, nil
 			}
 		}

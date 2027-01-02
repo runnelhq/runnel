@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/runnelhq/runnel/internal/paths"
 )
 
 // The helper process of the tests below: the test binary started again with
@@ -165,7 +167,7 @@ func TestLockTimeout(t *testing.T) {
 	if err := s.Set(project, "a", "1", now); err != nil {
 		t.Fatal(err)
 	}
-	key, _ := projectKey(project)
+	key, _ := paths.ProjectKey(project)
 	unlock, err := lock(s.path(key) + ".lock")
 	if err != nil {
 		t.Fatal(err)

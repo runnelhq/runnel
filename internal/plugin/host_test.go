@@ -16,6 +16,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/plugin/plugintest"
+	"github.com/runnelhq/runnel/internal/vars"
 )
 
 // The test binary is its own plugin: started with RUNNEL_TEST_PLUGIN it speaks the
@@ -42,8 +43,9 @@ func testPlugin(t *testing.T, mode string) (*model.Plugin, Options, *[]string) {
 			defer mu.Unlock()
 			lines = append(lines, level.String()+" "+msg)
 		},
-		Mask: func(s string) string { return strings.ReplaceAll(s, "s3cret", "***") },
+		Mask: &vars.Mask{},
 	}
+	o.Mask.Add("s3cret")
 	return &model.Plugin{Name: "demo", Namespace: "demo", Dir: t.TempDir(), Executable: exe}, o, &lines
 }
 

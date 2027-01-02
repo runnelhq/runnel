@@ -14,6 +14,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/plugintrust"
 	"github.com/runnelhq/runnel/internal/transform"
+	"github.com/runnelhq/runnel/internal/vars"
 	"github.com/runnelhq/runnel/internal/version"
 )
 
@@ -23,7 +24,7 @@ type Session struct {
 	projectDir  string
 	environment string
 	store       plugintrust.Store
-	mask        func(string) string
+	mask        *vars.Mask
 
 	mu     sync.Mutex
 	procs  map[string]*Process
@@ -36,7 +37,7 @@ type Session struct {
 
 // NewSession prepares the plugins of a project for a run in an environment; mask (may be
 // nil) hides the secrets of the run in everything that comes back from a plugin.
-func NewSession(projectDir, environment string, store plugintrust.Store, mask func(string) string) *Session {
+func NewSession(projectDir, environment string, store plugintrust.Store, mask *vars.Mask) *Session {
 	return &Session{projectDir: projectDir, environment: environment, store: store, mask: mask,
 		procs: map[string]*Process{}, failed: map[string]error{}}
 }

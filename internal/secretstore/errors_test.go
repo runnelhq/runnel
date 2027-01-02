@@ -7,13 +7,15 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/runnelhq/runnel/internal/paths"
 )
 
 // A damaged or foreign file of a project is an error for every access; it is never taken
 // for an empty store and never overwritten.
 func TestBrokenFile(t *testing.T) {
 	s, project := newStore(t)
-	key, err := projectKey(project)
+	key, err := paths.ProjectKey(project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +35,7 @@ func TestBrokenFile(t *testing.T) {
 // A file larger than the limit is not read into memory.
 func TestFileTooLarge(t *testing.T) {
 	s, project := newStore(t)
-	key, err := projectKey(project)
+	key, err := paths.ProjectKey(project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +59,7 @@ func TestFileTooLarge(t *testing.T) {
 // The file of a project is a folder: an error, not an empty store.
 func TestFileIsFolder(t *testing.T) {
 	s, project := newStore(t)
-	key, err := projectKey(project)
+	key, err := paths.ProjectKey(project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +150,7 @@ func TestSetCannotWrite(t *testing.T) {
 
 	// The lock file is a folder.
 	s, project = newStore(t)
-	key, err := projectKey(project)
+	key, err := paths.ProjectKey(project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +213,7 @@ func TestFileUnreadable(t *testing.T) {
 	if err := s.Set(project, "pw", "x", now); err != nil {
 		t.Fatal(err)
 	}
-	key, err := projectKey(project)
+	key, err := paths.ProjectKey(project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,11 +234,11 @@ func TestFileOfOtherProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := t.TempDir()
-	from, err := projectKey(project)
+	from, err := paths.ProjectKey(project)
 	if err != nil {
 		t.Fatal(err)
 	}
-	to, err := projectKey(other)
+	to, err := paths.ProjectKey(other)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +265,7 @@ func TestCopyFails(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	key, err := projectKey(project)
+	key, err := paths.ProjectKey(project)
 	if err != nil {
 		t.Fatal(err)
 	}

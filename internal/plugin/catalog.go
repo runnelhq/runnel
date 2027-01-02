@@ -20,6 +20,7 @@ import (
 	"github.com/runnelhq/runnel/internal/plugintrust"
 	"github.com/runnelhq/runnel/internal/schema"
 	"github.com/runnelhq/runnel/internal/transform"
+	"github.com/runnelhq/runnel/internal/vars"
 	"github.com/runnelhq/runnel/internal/version"
 	"github.com/runnelhq/runnel/internal/winsvc"
 )
@@ -100,7 +101,7 @@ func pluginTypes[D any](ctx context.Context, projectDir string, blocks *model.Bl
 
 // TestConnection tests a resolved connection of a type of a plugin with connection.test:
 // the plugin of the type starts (after checking its approval again) and ends afterwards.
-func TestConnection(ctx context.Context, projectDir string, store plugintrust.Store, c connection.Resolved, mask func(string) string) (string, error) {
+func TestConnection(ctx context.Context, projectDir string, store plugintrust.Store, c connection.Resolved, mask *vars.Mask) (string, error) {
 	plugins := pluginsOf(projectDir, nil)
 	for _, name := range slices.Sorted(mapKeys(plugins)) {
 		p := plugins[name]
