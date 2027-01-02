@@ -451,65 +451,43 @@ func decodeValue(v any, t record.Type) (any, error) {
 	if v == nil {
 		return nil, nil
 	}
-	wrong := func() (any, error) { return nil, fmt.Errorf("%v is not a value of type %s", v, t) }
+	var value any
+	ok := false
 	switch t {
 	case record.String:
-		if s, ok := v.(string); ok {
-			return s, nil
-		}
-		return wrong()
-	case record.Int:
-		if n, ok := v.(json.Number); ok {
-			if i, err := n.Int64(); err == nil {
-				return i, nil
-			}
-		}
-		return wrong()
-	case record.Float:
-		if n, ok := v.(json.Number); ok {
-			if f, err := n.Float64(); err == nil {
-				return f, nil
-			}
-		}
-		return wrong()
-	case record.Decimal:
-		var text string
-		switch n := v.(type) {
-		case string:
-			text = n
-		case json.Number:
-			text = n.String()
-		}
-		if d, err := decimal.NewFromString(text); err == nil && text != "" {
-			return d, nil
-		}
-		return wrong()
+		value, ok = v.(string)
 	case record.Bool:
-		if b, ok := v.(bool); ok {
-			return b, nil
+		value, ok = v.(bool)
+	case record.Int:
+		value, ok = decodeAs(v, json.Number.Int64)
+	case record.Float:
+		value, ok = decodeAs(v, json.Number.Float64)
+	case record.Decimal:
+		if n, isNumber := v.(json.Number); isNumber {
+			v = n.String()
 		}
-		return wrong()
+		value, ok = decodeAs(v, decimal.NewFromString)
 	case record.DateType:
-		if s, ok := v.(string); ok {
-			if d, err := record.ParseDate(s); err == nil {
-				return d, nil
-			}
-		}
-		return wrong()
+		value, ok = decodeAs(v, record.ParseDate)
 	case record.DateTime:
-		if s, ok := v.(string); ok {
-			if ts, err := time.Parse(time.RFC3339Nano, s); err == nil {
-				return ts, nil
-			}
-		}
-		return wrong()
+		value, ok = decodeAs(v, func(s string) (time.Time, error) { return time.Parse(time.RFC3339Nano, s) })
 	case record.Binary:
-		if s, ok := v.(string); ok {
-			if b, err := base64.StdEncoding.DecodeString(s); err == nil {
-				return b, nil
-			}
-		}
-		return wrong()
+		value, ok = decodeAs(v, base64.StdEncoding.DecodeString)
+	default:
+		return record.Normalize(v) // json and unknown: maps, lists, texts and numbers as they are
 	}
-	return record.Normalize(v) // json and unknown: maps, lists, texts and numbers as they are
+	if !ok {
+		return nil, fmt.Errorf("%v is not a value of type %s", v, t)
+	}
+	return value, nil
+}
+
+// decodeAs reads v, in JSON a From, with parse; ok is false if it is none or not valid.
+func decodeAs[From, To any](v any, parse func(From) (To, error)) (value any, ok bool) {
+	from, ok := v.(From)
+	if !ok {
+		return nil, false
+	}
+	to, err := parse(from)
+	return to, err == nil
 }

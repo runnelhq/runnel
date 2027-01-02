@@ -23,7 +23,7 @@ linters:
   settings:
     # Complexity and duplication must not get worse (AGENTS.md, Konventionen).
     gocognit:
-      min-complexity: 40
+      min-complexity: 30
     dupl:
       threshold: 100
     # Layers of the architecture (docs/dev/ARCHITEKTUR.md): a package imports only packages

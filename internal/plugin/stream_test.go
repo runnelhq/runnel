@@ -115,3 +115,19 @@ func FuzzEmit(f *testing.F) {
 		pr.notify("$/ack", json.RawMessage(params))
 	})
 }
+
+// BenchmarkDecode reads the rows of a batch of 500 records of a plugin.
+func BenchmarkDecode(b *testing.B) {
+	fields := []record.FieldDef{{Name: "id", Type: record.Int}, {Name: "name", Type: record.String}, {Name: "amount", Type: record.Decimal},
+		{Name: "day", Type: record.DateType}, {Name: "at", Type: record.DateTime}, {Name: "ok", Type: record.Bool}}
+	rows := make([][]any, 500)
+	for i := range rows {
+		rows[i] = []any{json.Number("4711"), "Müller", "12.50", "2026-07-25", "2026-07-25T08:30:00Z", true}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := decodeRows(fields, rows); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

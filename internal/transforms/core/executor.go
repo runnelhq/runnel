@@ -183,36 +183,41 @@ type executorCounts struct{ runs, failed int64 }
 func (e *executor) process(ctx context.Context, in <-chan transform.Batch, out *transform.Output, run executorRun) (executorCounts, error) {
 	var n executorCounts
 	var group []record.Record
+	flush := func() error {
+		if len(group) == 0 {
+			return nil
+		}
+		g := group
+		group = nil
+		return e.runFor(ctx, out, g, &n, run)
+	}
+	byField := e.GroupBy == "field"
 	var key string
 	for b := range in {
 		for _, r := range b {
 			// With groupBy: field, a group ends where the value changes.
-			if e.GroupBy == "field" {
+			if byField {
 				v, _ := r.Get(e.GroupField)
-				if k := record.Key(v); len(group) > 0 && k != key {
-					if err := e.runFor(ctx, out, group, &n, run); err != nil {
+				if k := record.Key(v); k != key {
+					if err := flush(); err != nil {
 						return n, err
 					}
-					group = nil
+					key = k
 				}
-				key = record.Key(v)
 				if len(group) == maxGroup {
 					return n, fmt.Errorf("more than %d records in a row have the value %s in %s; a group is held in memory until its run ends", maxGroup, expr.Format(v), e.GroupField)
 				}
 			}
 			group = append(group, r)
-			if len(group) == e.size && e.GroupBy != "field" {
-				if err := e.runFor(ctx, out, group, &n, run); err != nil {
+			if !byField && len(group) == e.size {
+				if err := flush(); err != nil {
 					return n, err
 				}
-				group = nil
 			}
 		}
 	}
-	if len(group) > 0 {
-		if err := e.runFor(ctx, out, group, &n, run); err != nil {
-			return n, err
-		}
+	if err := flush(); err != nil {
+		return n, err
 	}
 	return n, ctx.Err()
 }

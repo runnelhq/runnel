@@ -133,22 +133,11 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	comma, err := delimiter(t.Delimiter)
+	r, file, err := t.open(ctx)
 	if err != nil {
 		return err
 	}
-	f, err := os.Open(paths.Resolve(ctx, t.Path))
-	if err != nil {
-		return fmt.Errorf("cannot read %q: %w", t.Path, plain(err))
-	}
-	defer func() { _ = f.Close() }()
-	text, err := decoder(f, t.Encoding)
-	if err != nil {
-		return err
-	}
-	r := stdcsv.NewReader(text)
-	r.Comma = comma
-	r.ReuseRecord = true
+	defer func() { _ = file.Close() }()
 
 	header := t.Header == nil || *t.Header
 	var cols []column // which value goes into which field
@@ -178,32 +167,57 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 			}
 		}
 		count.Next()
-		// The names of the columns are unique (checked by columns): the record is built at once.
-		fields := make([]record.Field, 0, len(cols))
-		var bad error
-		var badField string
-		for _, c := range cols {
-			v, err := c.codec.Parse(value(row, c.index))
-			if err != nil {
-				line, col := r.FieldPos(c.index)
-				bad, badField = fmt.Errorf("%s:%d:%d: field %q: %w", t.Path, line, col, c.name, err), c.name
-				break
-			}
-			fields = append(fields, record.Field{Name: c.name, Value: v})
-		}
-		if bad != nil {
+		rec, badField, err := t.record(cols, row, r)
+		if err != nil {
 			// The row goes to an error link as text, or stops the pipeline.
-			if err := count.Fail(out, raw(cols, row), badField, bad); err != nil {
+			if err := count.Fail(out, raw(cols, row), badField, err); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := out.Emit(record.FromFields(fields)); err != nil {
+		if err := out.Emit(rec); err != nil {
 			return err
 		}
 	}
 	count.Log(out, "row", t.Path)
 	return nil
+}
+
+// open opens the file with a reader of its rows.
+func (t *input) open(ctx context.Context) (*stdcsv.Reader, io.Closer, error) {
+	comma, err := delimiter(t.Delimiter)
+	if err != nil {
+		return nil, nil, err
+	}
+	f, err := os.Open(paths.Resolve(ctx, t.Path))
+	if err != nil {
+		return nil, nil, fmt.Errorf("cannot read %q: %w", t.Path, plain(err))
+	}
+	text, err := decoder(f, t.Encoding)
+	if err != nil {
+		_ = f.Close()
+		return nil, nil, err
+	}
+	r := stdcsv.NewReader(text)
+	r.Comma = comma
+	r.ReuseRecord = true
+	return r, f, nil
+}
+
+// record builds the record of the row r has just read; with an error also the field whose
+// value is not valid.
+func (t *input) record(cols []column, row []string, r *stdcsv.Reader) (record.Record, string, error) {
+	// The names of the columns are unique (checked by columns): the record is built at once.
+	fields := make([]record.Field, 0, len(cols))
+	for _, c := range cols {
+		v, err := c.codec.Parse(value(row, c.index))
+		if err != nil {
+			line, col := r.FieldPos(c.index)
+			return record.Record{}, c.name, fmt.Errorf("%s:%d:%d: field %q: %w", t.Path, line, col, c.name, err)
+		}
+		fields = append(fields, record.Field{Name: c.name, Value: v})
+	}
+	return record.FromFields(fields), "", nil
 }
 
 func value(row []string, i int) string {

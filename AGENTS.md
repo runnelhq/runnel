@@ -112,7 +112,7 @@ Die Pakete bilden Schichten; ein Paket importiert nur Pakete seiner oder einer t
   `make fuzz` (läuft wöchentlich in der CI).
 - **Leistung:** Für Pfade mit Last je Datensatz oder je Anfrage (Engine, Transforms, Server, Trigger) ein Benchmark
   (`Benchmark…`, `-benchmem`) im selben PR; Werte vorher/nachher im PR-Text. Kein CI-Grenzwert, nur Nachweis.
-- **Komplexität und Duplikate:** Neuer Code bleibt unter den Grenzen von `make lint` (`gocognit` 40, `dupl` 100; Tests
+- **Komplexität und Duplikate:** Neuer Code bleibt unter den Grenzen von `make lint` (`gocognit` 30, `dupl` 100; Tests
   ausgenommen). Ausnahmen für einzelne Funktionen gibt es nicht mehr; eine neue nur mit
   Begründung im PR. Im Editor gelten die Grenzen von `npm run lint` (`complexity` 40, `max-lines-per-function` 300,
   `max-lines` 800 ohne Leerzeilen und Kommentare; Tests ausgenommen); Ausnahmen für einzelne Dateien gibt es seit
