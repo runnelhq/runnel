@@ -37,15 +37,23 @@ Gewählt ist **C**.
 |---|---|
 | `runnel update --check` | nennt installierte und neueste Version, ändert nichts |
 | `runnel update` | lädt die neueste Version, prüft sie, fragt nach und tauscht die exe |
-| `runnel update --version 1.3.0` | nimmt diese Version |
+| `runnel update --prerelease` | bezieht Vorabversionen ein (`-alpha`, `-beta`, `-rc`), auch mit `--check` |
+| `runnel update --version 1.3.0` | nimmt genau diese Version, auch eine Vorabversion |
 | `runnel update --from <zip>` | nimmt ein Archiv vom Datenträger; `SHA256SUMS` des Releases liegt daneben |
 | `runnel update --rollback` | kehrt zur vorigen exe zurück |
 
 - **Nur auf Aufruf:** Server und Dienst suchen nie selbst nach Updates und laden nichts.
 - **Rückfrage:** Vor dem ersten Start der neuen exe zeigt der Befehl Version, Quelle und betroffene Dienste und fragt nach.
   Ohne Konsole bricht er ab. `--yes` gibt es erst mit Stufe 3 (Abschnitt 7).
-- **Version:** die neueste stabile Version derselben Major-Version. Eine Vorabversion, eine neue Major-Version und eine
-  ältere Version nur ausdrücklich mit `--version`. Ein Build ohne Version (`dev`) aktualisiert sich nicht.
+- **Version:** die neueste stabile Version derselben Major-Version. Eine neue Major-Version und eine ältere Version nur
+  ausdrücklich mit `--version`. Ein Build ohne Version (`dev`) aktualisiert sich nicht.
+- **Vorabversionen** mit `--prerelease`: die neueste Version nach SemVer, ob stabil oder nicht. Nach `1.3.0-rc.2` kommt so
+  auch `1.3.0`, und `alpha.10` ist neuer als `alpha.9`. Eine Vorabversion der nächsten Major-Version gehört nicht dazu.
+  - Der Schalter gilt nur für diesen Aufruf, Runnel merkt ihn sich nicht. Ohne ihn bietet der Befehl auch auf einer
+    Vorabversion nur neuere stabile Versionen an; er geht nie von selbst auf eine ältere zurück.
+  - Die Rückfrage kennzeichnet eine Vorabversion und sagt, dass für sie keine Zusagen gelten (ADR 0029). Alle Prüfungen,
+    Sicherung und Rückweg sind dieselben.
+  - Zusammen mit `--version`, `--from` oder `--rollback` ist der Schalter ein Fehler, dort steht die Version schon fest.
 - `--json` bei allen Aufrufen.
 
 | Exit-Code | Bedeutung |
@@ -112,7 +120,7 @@ die alte die Datei nicht mehr.
 
 | Stufe | Inhalt |
 |---|---|
-| 1 | `--check`, Update mit Prüfsumme und Rückfrage, Tausch mit Diensten, Sicherung, Rückweg |
+| 1 | `--check`, `--prerelease`, Update mit Prüfsumme und Rückfrage, Tausch mit Diensten, Sicherung, Rückweg |
 | 2 | **Herkunftsprüfung**, immer aktiv und nicht abschaltbar |
 | 3 | `--yes` für geplante Aufgaben |
 
@@ -165,12 +173,14 @@ Stufe 3 setzt Stufe 2 voraus. Bis dahin sagt die Rückfrage, dass die Herkunft n
 - **Authenticode als einzige Prüfung:** braucht ein Zertifikat und gilt nur für Windows. Als Signatur der exe bleibt es ein
   eigenes Thema (Bedrohungsmodell R5).
 - **Kennzeichnung als experimentell:** unnötig. Herkunftsprüfung und `--yes` kommen dazu, ohne Zugesagtes zu ändern.
+- **Gespeicherter Kanal (`stable`/`unstable`):** Ein Rechner bliebe unbemerkt auf Vorabversionen. Eine geplante Aufgabe nennt den
+  Schalter in ihrem Aufruf, dort ist er sichtbar.
 - **Update durch den Dienst selbst:** Der Dienst bräuchte Schreibrecht auf sein eigenes Programm.
 
 ## Abstimmung
 
 Besprochen am 2026-12-31 bis 2027-01-02: erste Version ohne Herkunftsprüfung, keine Kennzeichnung als experimentell,
-Sigstore als spätere Härtung, `--yes` erst danach.
+Sigstore als spätere Härtung, `--yes` erst danach, ein Schalter für Vorabversionen.
 
 Beim Ausarbeiten dazugekommen und noch zu bestätigen:
 
