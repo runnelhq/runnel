@@ -64,6 +64,7 @@ linters:
             - "**/internal/history/**"
             - "**/internal/state/**"
             - "**/internal/templates/**"
+            - "**/internal/update/**"
             - "**/internal/webui/**"
             - "**/internal/winsvc/**"
             - "!$test"

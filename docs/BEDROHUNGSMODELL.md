@@ -45,6 +45,7 @@ Grenzen in der Übersicht:
  Lauf ──► Programme, Skripte, Plugins (Kindprozesse, Konto des Prozesses)
  Lauf ──► Datenbanken, HTTP, Mail, SFTP/FTPS, SMB, S3, WebDAV, Microsoft 365 (TLS, Hostschlüssel, Signatur, Zugang nur an eigenen Host)
  Server ──► Vorlagen-Katalog (nur HTTPS, Prüfsummen, nur auf Anfrage des Editors)
+ runnel update --check ──► GitHub-API (nur HTTPS, nur auf Aufruf, nur lesen)
 ```
 
 ## 3. Angreifer
@@ -257,6 +258,12 @@ Ausgaben von Runnel (Annahme 1).
   Prüfsumme, zu große Datei, Zeitüberschreitung, Weiterleitung auf anderen Host, Pfad mit `..`, `http://` auf fremden
   Host) und `internal/server/templates_test.go`,
   `internal/server/templates_create_test.go` (Konflikte, ungültiger Name, fremder `Origin`, Trigger an, Rückbau); Fuzzing `FuzzParseIndex`.
+- Neue Versionen suchen ([ADR 0038](adr/0038-runnel-update.md), S169a): nur der Befehl `runnel update --check` fragt, nie
+  Server, Dienst, Trigger oder Lauf. Fester Host `api.github.com` über HTTPS ohne Einstellung für einen Spiegel,
+  Weiterleitungen nur zum selben Host und Schema, 30 s und 8 MiB je Seite, höchstens 10 Seiten. `User-Agent` nur
+  `runnel/<version>`, keine Angaben über Projekt oder Rechner. Es wird nichts geladen oder geändert. Aus der Antwort
+  kommen nur Tags, die eine Version sind, in die Ausgabe; die Adresse des Releases bildet Runnel selbst. Tests der
+  Ablehnungen in `internal/update/update_test.go` (fremder Host, zu große Antwort, Zeitlimit); Fuzzing `FuzzParseReleases`.
 
 ### 4.8 Dateien und Antworten von außen (A3)
 

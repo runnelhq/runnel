@@ -12,7 +12,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 )
 
-var update = flag.Bool("update", false, "update golden files")
+var updateGolden = flag.Bool("update", false, "update golden files")
 
 // The tests run from the repository root, so that paths in the output match
 // what a user sees when running "runnel validate examples/...".
@@ -40,7 +40,7 @@ func TestValidateExamples(t *testing.T) {
 	if code != 1 {
 		t.Errorf("examples: exit code %d, want 1", code)
 	}
-	if *update {
+	if *updateGolden {
 		if err := os.WriteFile(golden, []byte(out), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -266,7 +266,7 @@ func TestValidateFlagErrors(t *testing.T) {
 
 func compareGoldenFile(t *testing.T, path, got string) {
 	t.Helper()
-	if *update {
+	if *updateGolden {
 		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
 		}
