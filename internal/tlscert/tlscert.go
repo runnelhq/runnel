@@ -56,7 +56,7 @@ func Names() (dns []string, ips []net.IP) {
 }
 
 // SelfSigned returns the self-signed certificate in dir, creating it if there is none,
-// it ends within 30 days or it does not cover dns and ips (e.g. after renaming the
+// it ends within 30 days, is not valid yet or does not cover dns and ips (e.g. after renaming the
 // computer). created tells whether it was created now.
 func SelfSigned(dir string, dns []string, ips []net.IP, now time.Time) (cert tls.Certificate, created bool, err error) {
 	certPath, keyPath := filepath.Join(dir, CertFile), filepath.Join(dir, KeyFile)
@@ -80,9 +80,10 @@ func SelfSigned(dir string, dns []string, ips []net.IP, now time.Time) (cert tls
 	return c, true, err
 }
 
-// covers reports whether a certificate is valid for 30 more days and made for all names.
+// covers reports whether a certificate is valid now and for 30 more days and made for all names.
 func covers(leaf *x509.Certificate, dns []string, ips []net.IP, now time.Time) bool {
-	if leaf == nil || now.Add(renewal).After(leaf.NotAfter) {
+	// Not valid yet: it was made while the clock of the computer was wrong.
+	if leaf == nil || now.Add(renewal).After(leaf.NotAfter) || now.Before(leaf.NotBefore) {
 		return false
 	}
 	for _, d := range dns {

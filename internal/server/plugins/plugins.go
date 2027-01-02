@@ -144,6 +144,9 @@ func (a *API) infoOf(r *http.Request, p *model.Plugin, store plugintrust.Store, 
 		info.Composite = &u
 	}
 	for _, u := range uses {
+		if strings.HasPrefix(u.File, info.Folder+"/") {
+			continue // its own composite actions are the plugin, no use of it
+		}
 		if u.Type == p.Namespace || strings.HasPrefix(u.Type, p.Namespace+".") || strings.HasPrefix(u.Type, p.Namespace+"-") {
 			info.Uses = append(info.Uses, u)
 		}
@@ -213,7 +216,7 @@ func (a *API) pluginUses() []Use {
 			return
 		}
 		switch doc.Kind {
-		case model.KindWorkflow:
+		case model.KindWorkflow, model.KindAction:
 			for _, a := range doc.Actions {
 				uses = append(uses, Use{File: p, Kind: "action", ID: a.ID, Type: a.Type})
 			}
