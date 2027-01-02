@@ -36,6 +36,7 @@ Entscheidung des Maintainers 2026-11-26:
 | [`runnelhq/plugin-faker`](https://github.com/runnelhq/plugin-faker) | Plugin | Rust | v0.4.0 | Testdaten erzeugen und pseudonymisieren |
 | [`runnelhq/plugin-pdf`](https://github.com/runnelhq/plugin-pdf) | Plugin | Rust | umgesetzt (P13) | PDF lesen, bearbeiten und erzeugen |
 | [`runnelhq/plugin-einvoice`](https://github.com/runnelhq/plugin-einvoice) | Plugin | Go | umgesetzt (P18) | E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen |
+| [`runnelhq/plugin-backup`](https://github.com/runnelhq/plugin-backup) | Plugin | YAML, ohne Programm | v0.1.0 (P19) | Ordner und SQL-Server-Datenbanken sichern, prüfen, auslagern und nach Generationen aufräumen |
 
 Die aktuellen Versionen stehen in den Releases der Repositorys.
 
@@ -61,7 +62,7 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 | P15 | Tresore | z. B. Azure Key Vault als Secret-Quelle | `secrets.get` im Protokoll |
 | P16 | `plugin-notify` | **Zurückgestellt (2026-12-15):** Benachrichtigungen (`notify.teams`, `notify.slack`, `notify.webhook`, `notify.mail`, `notify.run-failed`) hängen zu wenig zusammen für ein Plugin – wer nur Teams informieren will, holt nicht alle Kanäle ins Projekt. Sie kommen als einzelne `.action.yaml` in `examples/` bzw. als Vorlage (ADR 0030), die man ins Projekt kopiert. Pilot für Plugins ohne `executable` ist jetzt P19 | – |
 | P17 | `plugin-azure` | Azure Blob Storage (nicht S3-kompatibel, daher nicht im Kern wie S3 mit S87): Dateien auflisten, hoch- und herunterladen, löschen, verschieben in eigenen Actions; Anmeldung mit Schlüssel, SAS oder Entra ID; ggf. zusammen mit Azure Key Vault (P15) | – |
-| P19 | `plugin-backup` | Sicherung und Aufbewahrung nur aus YAML-Bausteinen, ohne Programm: Ordner und SQL-Server-Datenbanken sichern, prüfen, auf einen Server laden und nach Generationen aufräumen; Bausteine und Notizen unter [Sicherung](#sicherung-plugin-backup). Pilot für Plugins ohne `executable` (statt P16) | S96 ([#569](https://github.com/runnelhq/runnel/issues/569)) für Prüfsummen; S138 ([#723](https://github.com/runnelhq/runnel/issues/723)) für Tests im Plugin-Ordner |
+| P19 ✅ | `plugin-backup` | Umgesetzt in [`runnelhq/plugin-backup`](https://github.com/runnelhq/plugin-backup). Sicherung und Aufbewahrung nur aus YAML-Bausteinen, ohne Programm: Ordner und SQL-Server-Datenbanken sichern, prüfen, auf einen Server laden und nach Generationen aufräumen; Bausteine und Notizen unter [Sicherung](#sicherung-plugin-backup). Pilot für Plugins ohne `executable` (statt P16) | S96 ([#569](https://github.com/runnelhq/runnel/issues/569)) für Prüfsummen; S138 ([#723](https://github.com/runnelhq/runnel/issues/723)) für Tests im Plugin-Ordner |
 | P18 ✅ | `plugin-einvoice` | Umgesetzt in [`runnelhq/plugin-einvoice`](https://github.com/runnelhq/plugin-einvoice). E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen, später schreiben; unabhängig von PDF, die XML aus einer ZUGFeRD-PDF holt P13; Bausteine und Notizen unter [E-Rechnungen](#e-rechnungen-plugin-einvoice) | P13 nur für ZUGFeRD-PDFs |
 
 ## Ideen für weitere Bausteine
@@ -251,7 +252,10 @@ Felder von P71 (Auswahl, in Klammern der Begriff der EN 16931):
 
 ### Sicherung (`plugin-backup`)
 
-Notizen 2026-12-15 zu P19. Ziel sind die Sicherungsskripte kleiner Windows-Umgebungen: `robocopy` mit Datum im
+Notizen 2026-12-15 zu P19, vor der Umsetzung in [`runnelhq/plugin-backup`](https://github.com/runnelhq/plugin-backup)
+(v0.1.0, braucht Runnel 1.2); maßgeblich sind jetzt README und CHANGELOG dort. Dazugekommen sind dort `backup.check-space`
+(P88, freier Platz vor der Sicherung) und die Connection `local` für die Bausteine mit Server (P87); die Prüfsummen
+(`.sha256`) fehlen in v0.1.0 noch und folgen mit S96. Ziel sind die Sicherungsskripte kleiner Windows-Umgebungen: `robocopy` mit Datum im
 Ordnernamen, `forfiles /D -30 … del` zum Aufräumen, Sicherungen von SQL Server Express (ohne SQL Server Agent) über
 die Aufgabenplanung. Runnel hat alle Teile im Kern (`archive.*`, `file.*`, `transfer.*`, `db.execute`, Trigger); was
 fehlt, sind die Regeln dazwischen – Namen, Aufbewahrung, Prüfung, Überwachung. Das Plugin ist nur YAML und ein
