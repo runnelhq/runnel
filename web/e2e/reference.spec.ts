@@ -137,3 +137,30 @@ test("documents show the explorer only", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Reference" })).toHaveCount(0);
   await expect(page.getByRole("separator", { name: "Resize explorer and palette" })).toHaveCount(0);
 });
+
+test("Insert adds to a block written in one line, and says when the file cannot be read", async ({ page, request }) => {
+  const file = "environments/e2e-insert.environment.yaml";
+  await request.put(`/api/v1/files/${file}`, { headers: { "If-Match": "*" }, data: "kind: Environment\napiVersion: runnel/v1\nvariables: { A: 1 } # one line\n" });
+  try {
+    await openFile(page, "e2e-insert.environment.yaml");
+    const vars = page.getByRole("region", { name: "Variables" });
+    const row = vars.getByTestId("variable-E2E_MISSING");
+    await row.click();
+    await vars.getByRole("button", { name: "Add to e2e-insert.environment.yaml" }).click();
+    await expect.poll(() => editorText(page)).toContain('variables: { A: 1, E2E_MISSING: "" } # one line\n');
+    await page.keyboard.type("x");
+    await expect.poll(() => editorText(page)).toContain('E2E_MISSING: "x" }');
+
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("broken: [");
+    const broken = await editorText(page);
+    await vars.getByRole("button", { name: "Fields" }).click();
+    const ref = page.getByRole("region", { name: "Reference" });
+    await ref.getByTestId("field-description").click();
+    await ref.getByTestId("field-description").getByRole("button", { name: "+ Insert" }).click();
+    await expect(page.getByText(/e2e-insert\.environment\.yaml:\d+:\d+: /).first()).toBeVisible();
+    expect(await editorText(page)).toBe(broken);
+  } finally {
+    await request.delete(`/api/v1/files/${file}`);
+  }
+});

@@ -136,6 +136,37 @@ func (api *API) EditForm(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusOK, res)
 }
 
+// insertRequest carries the text the editor shows and the field to add to it.
+type insertRequest struct {
+	Path    string            `json:"path"`
+	Content string            `json:"content"`
+	Field   yamledit.NewField `json:"field"`
+}
+
+// InsertField adds a field of the reference (E18b) to the text of a file, for the user to
+// fill in; nothing is saved.
+func (api *API) InsertField(w http.ResponseWriter, r *http.Request) {
+	var req insertRequest
+	if !reply.Decode(w, r, &req, project.MaxFileSize+64*1024) {
+		return
+	}
+	name, err := project.Path(req.Path)
+	if err != nil {
+		reply.Err(w, err)
+		return
+	}
+	if kind := files.Kind(name); formKinds[kind] == "" && kind != "test" {
+		reply.Error(w, http.StatusBadRequest, "fields can only be inserted into connection, trigger, environment and test files and project.yaml")
+		return
+	}
+	res, err := yamledit.InsertField(name, []byte(req.Content), req.Field)
+	if err != nil {
+		reply.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	reply.JSON(w, http.StatusOK, res)
+}
+
 // readTriggerForm reads the fields of a trigger as written, also when they do not pass
 // the checks yet (e.g. a new type without its required fields); nil when the text is
 // not a mapping of the expected shape.

@@ -17,7 +17,7 @@ import { EditorState, StateEffect, StateField, type Range } from "@codemirror/st
 import { Decoration, EditorView, keymap, lineNumbers, type DecorationSet } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import { fetchTree, type Entry } from "../files";
-import { applyDelay, ReadOnly, waitForPause } from "./properties/types";
+import { applyDelay, ReadOnly, WaitingInputs } from "./properties/types";
 
 /** What the code of core.script sees (ADR 0028): the names offered as suggestions. */
 export interface ScriptContext {
@@ -199,6 +199,7 @@ export function ScriptInput(props: {
   commitRef.current = props.onCommit;
   const committed = useRef(props.value);
   const readOnly = useContext(ReadOnly);
+  const waiting = useContext(WaitingInputs);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // The editor is created again only for readOnly; value and problems follow in the effects below.
@@ -261,7 +262,7 @@ export function ScriptInput(props: {
     });
     view.current = v;
     // Saving applies a change still waiting for the pause (#556).
-    const done = waitForPause(() => {
+    const done = waiting.add(() => {
       if (timer.current) commit();
     });
     return () => {
@@ -271,7 +272,7 @@ export function ScriptInput(props: {
       v.destroy();
       view.current = null;
     };
-  }, [readOnly]);
+  }, [readOnly, waiting]);
 
   // Changes from outside (e.g. after undo or a reload) replace the text unless it is being edited.
   useEffect(() => {

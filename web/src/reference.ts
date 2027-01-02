@@ -285,14 +285,6 @@ export function fieldLines(text: string): Map<string, number> {
   return out;
 }
 
-/** The result of inserting a field: the new text and the part to select (1-based line, columns from 0). */
-export interface Inserted {
-  text: string;
-  line: number;
-  from: number;
-  to: number;
-}
-
 /** The value written for a new field: an example, the default, the first allowed value, or empty. */
 export function placeholder(s: Schema): string {
   const v = s.examples?.[0] ?? s.default ?? s.enum?.[0];
@@ -303,51 +295,20 @@ export function placeholder(s: Schema): string {
   return plain && typeof v === "string" ? text : JSON.stringify(v);
 }
 
-/** A key whose map is written in one line, e.g. with: { a: 1 } # comment. */
-const flowMap = /^(\s*[\w-]+:\s*\{)(.*)(\}\s*(?:#.*)?)$/;
+/** The text with a new field and the part to select (1-based line, columns from 0). */
+export interface Inserted {
+  content: string;
+  line: number;
+  from: number;
+  to: number;
+}
 
 /**
- * insertField adds "key: value" to the file: at the top level (parent empty) after the
- * last top-level block, or as the last entry of the block parent (created if missing).
- * Objects and maps get an empty indented line to type into. The value (or the empty line)
- * is selected. A block written in one line ({ a: 1 }) gets the field before its "}".
+ * insertField adds "key: value" to the text of a file (POST /forms/insert): at the top level (parent
+ * empty) at the end, or as the last entry of the block parent, e.g. with.auth.hmac (created if missing).
+ * Objects, maps and lists get an empty line to type into. Nothing is saved.
  */
-export function insertField(text: string, parent: string, key: string, schema: Schema): Inserted {
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const lines = text.replace(/\r?\n$/, "").split(/\r?\n/);
-  const block = schema.type === "object" || schema.type === "array";
-  // A deeper parent (e.g. with.auth.hmac, E24a): its line from fieldLines.
-  const deep = parent.includes(".") ? fieldLines(text).get(parent) : undefined;
-  const indent = deep ? (/^ */.exec(lines[deep - 1])?.[0] ?? "") + "  " : parent ? "  " : "";
-  const value = block ? "" : placeholder(schema);
-  const added = block ? [`${indent}${key}:`, `${indent}  ${schema.type === "array" ? "- " : ""}`] : [`${indent}${key}: ${value}`];
-  let at = lines.length; // index to insert before
-  if (parent) {
-    const start = deep ? deep - 1 : lines.findIndex((l) => l.startsWith(`${parent}:`));
-    if (start < 0) {
-      added.unshift(`${parent}:`);
-    } else {
-      const flow = flowMap.exec(lines[start]);
-      if (flow) {
-        const [, open, content, close] = flow;
-        const inner = content.trim().replace(/,$/, "");
-        const text = !block ? value : schema.type === "array" ? "[]" : "{}";
-        const before = `${open} ${inner}${inner && ", "}${key}: `;
-        lines[start] = `${before}${text} ${close}`;
-        const quoted = block || value === '""';
-        const from = before.length + (quoted ? 1 : 0);
-        return { text: lines.join(eol) + eol, line: start + 1, from, to: quoted ? from : before.length + text.length };
-      }
-      at = start + 1;
-      const inside = (l: string) => (deep ? l.startsWith(indent) : /^\s+\S/.test(l));
-      while (at < lines.length && (inside(lines[at]) || lines[at].trim() === "")) at++;
-      while (at > start + 1 && lines[at - 1].trim() === "") at--;
-    }
-  }
-  lines.splice(at, 0, ...added);
-  const last = at + added.length; // 1-based line of the last added line
-  const lastText = lines[last - 1];
-  const from = block ? lastText.length : lastText.length - value.length + (value === '""' ? 1 : 0);
-  const to = block ? lastText.length : value === '""' ? from : lastText.length;
-  return { text: lines.join(eol) + eol, line: last, from, to };
+export function insertField(path: string, content: string, parent: string, key: string, schema: Schema): Promise<Inserted> {
+  const block = schema.type === "object" ? "map" : schema.type === "array" ? "list" : undefined;
+  return request<Inserted>("/forms/insert", { json: { path, content, field: { parent, key, text: block ? "" : placeholder(schema), block } } });
 }

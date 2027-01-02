@@ -3,7 +3,7 @@ import type { Problem } from "../../workflow";
 import { Button, IconButton } from "../ui/Button";
 import { Checkbox, FieldLabel, TextArea, TextField } from "../ui/fields";
 import { Views } from "../ui/Views";
-import { applyDelay, ReadOnly, waitForPause } from "./types";
+import { applyDelay, ReadOnly, WaitingInputs } from "./types";
 import { Fold } from "../ui/Fold";
 
 export { ReadOnly };
@@ -114,6 +114,7 @@ export function TextInput(props: {
   const committed = useRef(value);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<() => void>(() => undefined);
+  const waiting = useContext(WaitingInputs);
 
   useEffect(() => {
     committed.current = value;
@@ -123,12 +124,12 @@ export function TextInput(props: {
   useEffect(() => report(), [text]);
   // A change still waiting for the pause is applied before saving and when the field goes away.
   useEffect(() => {
-    const done = waitForPause(() => pending.current());
+    const done = waiting.add(() => pending.current());
     return () => {
       done();
       pending.current();
     };
-  }, []);
+  }, [waiting]);
 
   const commit = (v: string) => {
     clearTimeout(timer.current ?? undefined);

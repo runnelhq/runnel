@@ -89,24 +89,14 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 	if err := checkRemoveField(kind, f); err != nil {
 		return nil, nil, err
 	}
-	text := string(data)
-	eol := "\n"
-	if strings.Contains(text, "\r\n") {
-		eol = "\r\n"
-	}
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	if err := checkLineEnds(text); err != nil {
-		return nil, nil, err
-	}
-	body, err := model.ParseYAML(name, []byte(text))
+	e, err := openText(name, data)
 	if err != nil {
 		return nil, nil, err
 	}
-	top := entries(body)
+	top := e.top
 	if len(top) == 0 {
 		return nil, nil, errors.New("the file has no fields; change it in the YAML view")
 	}
-	e := &editor{top: top, lines: strings.Split(strings.TrimSuffix(text, "\n"), "\n")}
 	value := f.Value
 	if len(m) > 0 {
 		existing := top
@@ -124,14 +114,10 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 			return nil, nil, err
 		}
 	}
-	res := strings.Join(applyLineEdits(e.lines, e.edits), eol)
-	if strings.HasSuffix(text, "\n") || e.atEnd {
-		res += eol
+	if out, err = e.text(name); err != nil {
+		return nil, nil, err
 	}
-	if _, err := model.ParseYAML(name, []byte(strings.ReplaceAll(res, "\r\n", "\n"))); err != nil {
-		return nil, nil, fmt.Errorf("the edit could not be applied to %s: %w", name, err)
-	}
-	return []byte(res), removed, nil
+	return out, removed, nil
 }
 
 // checkFileField checks that the form of a file of this kind has the field.
