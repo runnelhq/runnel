@@ -1889,6 +1889,7 @@ Sortieren/Gruppieren großer Datenmengen: externes Sortieren mit temporären Dat
 - **Code-Signing** der exe (Authenticode) – wichtig, damit SmartScreen/Virenscanner nicht anschlagen.
 - **Pfade**: UNC-Pfade (`\\server\share`) und lange Pfade (`\\?\`) werden unterstützt; Encoding-Unterstützung für `windows-1252`/`UTF-16` bei Dateien.
 - **Updates**: `runnel update` lädt neue Version, prüft Signatur, ersetzt exe über Rename-Trick und startet Dienst neu.
+  Entwurf mit Stufen, Prüfungen und Rückweg: [ADR 0038](adr/0038-runnel-update.md).
 - **Ressourcen**: Leerlauf ~30–60 MB RAM, keine Hintergrund-CPU-Last außer Scheduler-Tick.
 - **Tray-Icon** (Desktop-Modus, optional): Status, „Editor öffnen“, letzte Fehler.
 
