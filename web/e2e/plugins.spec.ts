@@ -172,4 +172,6 @@ test("the overview says when not all files of the project were searched", async 
   const used = view(page).getByRole("region", { name: "Used by" });
   await expect(used).toContainText("No use found.");
   await expect(used).toContainText("not all files were searched");
+  // The page may load the plugins again just now; the test does not wait for that answer.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
