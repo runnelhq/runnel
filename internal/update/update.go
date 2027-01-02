@@ -1,5 +1,6 @@
-// Package update finds newer versions of Runnel for "runnel update" (ADR 0038). Only that
-// command uses it: the server, the service and the triggers never look for an update.
+// Package update finds, checks and installs other versions of Runnel for "runnel update"
+// (ADR 0038). Only that command uses it: the server, the service and the triggers never
+// look for an update.
 package update
 
 import (
@@ -10,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -21,12 +23,20 @@ const (
 	releasesURL = "https://api.github.com/repos/runnelhq/runnel/releases"
 	// pageURL is the page of a release; its tag follows.
 	pageURL = "https://github.com/runnelhq/runnel/releases/tag/"
+	// downloadURL is the folder of the files of a release; its tag and the file follow.
+	downloadURL = "https://github.com/runnelhq/runnel/releases/download/"
 
 	requestTimeout = 30 * time.Second
 	maxPageBytes   = 8 << 20 // one page of the list holds the notes of its releases
 	perPage        = 100
 	maxPages       = 10
+
+	downloadTimeout = 10 * time.Minute
 )
+
+// downloadHosts are the hosts GitHub serves the files of a release from; a download is
+// redirected to one of them.
+var downloadHosts = []string{"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
 
 // Release is a published version of Runnel.
 type Release struct {
@@ -44,33 +54,43 @@ func NewRelease(tag string, prerelease bool) (Release, bool) {
 // Page returns the address of the page of the release.
 func (r Release) Page() string { return pageURL + r.Version }
 
-// Source reads the published versions.
+// Source reads the published versions and their files.
 type Source struct {
 	url       string
+	downloads string
+	hosts     []string // where a download may be redirected to
 	userAgent string
-	client    *http.Client
-	timeout   time.Duration
+	timeout   time.Duration // of a request to the API or for SHA256SUMS
+	download  time.Duration // of an archive
 }
 
 // GitHub returns the releases of Runnel on GitHub as source. running is the version of
 // this program; requests name nothing else of this computer.
-func GitHub(running string) *Source { return newSource(releasesURL, running) }
-
-func newSource(address, running string) *Source {
-	return &Source{
-		url:       address,
-		userAgent: "runnel/" + running,
-		// http.DefaultTransport: the proxy of the environment and the certificates of the system.
-		client:  &http.Client{Transport: http.DefaultTransport, CheckRedirect: sameHost},
-		timeout: requestTimeout,
-	}
+func GitHub(running string) *Source {
+	return &Source{url: releasesURL, downloads: downloadURL, hosts: downloadHosts, userAgent: "runnel/" + running,
+		timeout: requestTimeout, download: downloadTimeout}
 }
 
+const maxRedirects = 5
+
+// sameHost allows redirects to the same host only.
 func sameHost(req *http.Request, via []*http.Request) error {
-	if len(via) >= 5 {
+	if len(via) >= maxRedirects {
 		return errors.New("too many redirects")
 	}
 	if first := via[0].URL; req.URL.Host != first.Host || req.URL.Scheme != first.Scheme {
+		return fmt.Errorf("redirect to another host (%s://%s)", req.URL.Scheme, req.URL.Host)
+	}
+	return nil
+}
+
+// downloadRedirect allows redirects to the hosts of the downloads, with the scheme of the
+// first address (https).
+func (s *Source) downloadRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= maxRedirects {
+		return errors.New("too many redirects")
+	}
+	if req.URL.Scheme != via[0].URL.Scheme || !slices.Contains(s.hosts, req.URL.Host) {
 		return fmt.Errorf("redirect to another host (%s://%s)", req.URL.Scheme, req.URL.Host)
 	}
 	return nil
@@ -98,33 +118,71 @@ func (s *Source) Releases(ctx context.Context) ([]Release, error) {
 
 // page fetches one page of the list.
 func (s *Source) page(ctx context.Context, page int) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, s.timeout)
-	defer cancel()
 	query := url.Values{"per_page": {strconv.Itoa(perPage)}, "page": {strconv.Itoa(page)}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url+"?"+query.Encode(), nil)
+	body, err := s.get(ctx, s.url+"?"+query.Encode(), sameHost, maxPageBytes, s.timeout)
+	if st, ok := errors.AsType[statusError](err); ok && (st.code == http.StatusForbidden || st.code == http.StatusTooManyRequests) {
+		return nil, fmt.Errorf("%w: GitHub limits the requests per hour and network address, try again later", err)
+	}
+	return body, err
+}
+
+// statusError is an answer other than 200.
+type statusError struct {
+	address, status string
+	code            int
+}
+
+func (e statusError) Error() string { return fmt.Sprintf("%s answered %s", e.address, e.status) }
+
+// tooLargeError is an answer above its limit.
+type tooLargeError struct {
+	address string
+	limit   int64
+}
+
+func (e tooLargeError) Error() string {
+	return fmt.Sprintf("the answer of %s is larger than %s", e.address, sizeText(e.limit))
+}
+
+func sizeText(n int64) string {
+	if n >= 1<<20 {
+		return fmt.Sprintf("%d MiB", n>>20)
+	}
+	return fmt.Sprintf("%d KiB", n>>10)
+}
+
+// get fetches an address with at most limit bytes within the timeout.
+func (s *Source) get(ctx context.Context, address string, redirect func(*http.Request, []*http.Request) error, limit int64, timeout time.Duration) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", s.userAgent)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	resp, err := s.client.Do(req)
+	// http.DefaultTransport: the proxy of the environment and the certificates of the system.
+	client := &http.Client{Transport: http.DefaultTransport, CheckRedirect: redirect}
+	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		// Without the address of the last request: after a redirect it is long and signed.
+		if u, ok := errors.AsType[*url.Error](err); ok {
+			err = u.Err
+		}
+		return nil, fmt.Errorf("%s: %w", address, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	switch resp.StatusCode {
-	case http.StatusOK:
-	case http.StatusForbidden, http.StatusTooManyRequests:
-		return nil, fmt.Errorf("%s answered %s: GitHub limits the requests per hour and network address, try again later", s.url, resp.Status)
-	default:
-		return nil, fmt.Errorf("%s answered %s", s.url, resp.Status)
+	if resp.StatusCode != http.StatusOK {
+		return nil, statusError{address, resp.Status, resp.StatusCode}
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes+1))
+	if resp.ContentLength > limit {
+		return nil, tooLargeError{address, limit}
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", s.url, err)
+		return nil, fmt.Errorf("reading %s: %w", address, err)
 	}
-	if len(body) > maxPageBytes {
-		return nil, fmt.Errorf("the answer of %s is larger than %d MiB", s.url, maxPageBytes>>20)
+	if int64(len(body)) > limit {
+		return nil, tooLargeError{address, limit}
 	}
 	return body, nil
 }
@@ -165,3 +223,6 @@ func Latest(list []Release, running version.Number, prerelease bool) *Release {
 
 // NewerThan reports whether r is newer than running.
 func (r Release) NewerThan(running version.Number) bool { return running.Less(r.number) }
+
+// OlderThan reports whether r is older than running.
+func (r Release) OlderThan(running version.Number) bool { return r.number.Less(running) }

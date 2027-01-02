@@ -1,24 +1,48 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/runnelhq/runnel/internal/update"
 	"github.com/runnelhq/runnel/internal/version"
+	"github.com/runnelhq/runnel/internal/winsvc"
 )
 
-// Exit codes of "runnel update" (ADR 0038, section 1) besides 0 and exitUsage, which also
-// stands for "not checked".
-const updateExitAvailable = 4
+// Exit codes of "runnel update" (ADR 0038, section 1) besides 0, 1 (the update failed) and
+// exitUsage, which also stands for "not checked" and "not started".
+const (
+	updateExitRejected  = 3
+	updateExitAvailable = 4
+)
 
-// releaseLister reads the published versions (update.Source).
-type releaseLister interface {
+// releaseSource reads the published versions and their archives (update.Source).
+type releaseSource interface {
 	Releases(ctx context.Context) ([]update.Release, error)
+	Download(ctx context.Context, r update.Release) (*update.Archive, error)
+}
+
+// updater is what "runnel update" works with; tests replace parts of it.
+type updater struct {
+	installed string // version of this program
+	source    releaseSource
+	program   func() (string, error)
+	services  func() ([]winsvc.Info, error)
+	console   func(io.Reader) bool
+	versionOf func(ctx context.Context, program string) (string, error)
+}
+
+type updateOptions struct {
+	check, prerelease, rollback, json bool
+	version, from                     string
 }
 
 // updateCheck is the JSON of "runnel update --check".
@@ -30,65 +54,117 @@ type updateCheck struct {
 	URL             string `json:"url,omitempty"`
 }
 
-func newUpdateCommand() *cobra.Command {
-	return updateCommand(version.Version, update.GitHub(version.Version))
+// updateResult is the JSON of "runnel update" and "runnel update --rollback".
+type updateResult struct {
+	Updated   bool   `json:"updated"`
+	Previous  string `json:"previous"`  // the version before
+	Installed string `json:"installed"` // the version now
+	Program   string `json:"program"`
+	Kept      string `json:"kept,omitempty"` // the program before, for --rollback
 }
 
-func updateCommand(installed string, source releaseLister) *cobra.Command {
-	var check, prerelease, asJSON bool
+func newUpdateCommand() *cobra.Command {
+	return updateCommand(updater{installed: version.Version, source: update.GitHub(version.Version), program: ownProgram,
+		services: winsvc.List, console: isTerminal, versionOf: update.ProgramVersion})
+}
+
+func updateCommand(u updater) *cobra.Command {
+	var o updateOptions
 	cmd := &cobra.Command{
-		Use:   "update --check",
-		Short: "Look for a newer version of Runnel",
-		Long: "Asks GitHub for the published versions of Runnel and names the installed and the newest one.\n" +
-			"Nothing is downloaded or changed. Only stable versions of the same major version count,\n" +
-			"with --prerelease also pre-releases (-alpha, -beta, -rc).\n\n" +
-			"Installing the newer version is not supported yet; the README describes the steps.\n\n" +
-			"Exit code: 0 up to date, 4 a newer version is available, 2 not checked (GitHub not reachable,\n" +
-			"a build without a release version, invalid command line).",
+		Use:   "update",
+		Short: "Update Runnel to a newer version",
+		Long: "Downloads the newest version of Runnel from GitHub, checks it against SHA256SUMS of the release, asks\n" +
+			"and replaces this program. The previous one stays next to it (runnel-old.exe) for --rollback.\n" +
+			"Only stable versions of the same major version count, with --prerelease also pre-releases\n" +
+			"(-alpha, -beta, -rc); --version takes exactly the given one.\n\n" +
+			"Without a console the command stops before it changes anything; --check works without one.\n" +
+			"A program that a Windows service runs is not updated yet; the README describes the steps.\n\n" +
+			"Exit code: 0 updated or up to date, 1 the update failed, 2 not started (GitHub not reachable, no\n" +
+			"permission, no console, answered with no, invalid command line), 3 the archive was rejected and\n" +
+			"nothing was changed, 4 only with --check: a newer version is available.",
+		Example: "  runnel update --check\n" +
+			"  runnel update\n" +
+			"  runnel update --version 1.3.0\n" +
+			"  runnel update --from D:\\downloads\\runnel_1.3.0_windows_amd64.zip\n" +
+			"  runnel update --rollback",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !check {
-				return usageError{errors.New("installing an update is not supported yet; use --check to look for a newer version")}
+			for _, name := range []string{"version", "from"} {
+				if f := cmd.Flags().Lookup(name); f.Changed && f.Value.String() == "" {
+					return usageError{fmt.Errorf("--%s needs a value", name)}
+				}
 			}
-			res, err := checkUpdate(cmd.Context(), installed, source, prerelease)
-			if err != nil {
-				return notChecked(err)
+			if o.check {
+				return u.runCheck(cmd, o)
 			}
-			if asJSON {
-				err = writeJSON(cmd.OutOrStdout(), res)
-			} else {
-				err = printUpdateCheck(cmd.OutOrStdout(), res, prerelease)
-			}
-			if err != nil {
-				return notChecked(err)
-			}
-			if res.UpdateAvailable {
-				return errExitCode(updateExitAvailable)
-			}
-			return nil
+			return u.runUpdate(cmd, o)
 		},
 	}
-	cmd.Flags().BoolVar(&check, "check", false, "only look for a newer version, change nothing")
-	cmd.Flags().BoolVar(&prerelease, "prerelease", false, "include pre-releases (-alpha, -beta, -rc)")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "print the result as JSON")
+	cmd.Flags().BoolVar(&o.check, "check", false, "only look for a newer version, change nothing")
+	cmd.Flags().BoolVar(&o.prerelease, "prerelease", false, "include pre-releases (-alpha, -beta, -rc)")
+	cmd.Flags().StringVar(&o.version, "version", "", "take this version, e.g. 1.3.0; also an older one or another major version")
+	cmd.Flags().StringVar(&o.from, "from", "", "take an archive of a release from this file; SHA256SUMS of the release is next to it")
+	cmd.Flags().BoolVar(&o.rollback, "rollback", false, "return to the program before the last update (also as \"runnel-old update --rollback\")")
+	cmd.Flags().BoolVar(&o.json, "json", false, "print the result as JSON (questions and messages go to stderr)")
+	for _, pair := range [][2]string{{"check", "version"}, {"check", "from"}, {"check", "rollback"}, {"prerelease", "version"},
+		{"prerelease", "from"}, {"prerelease", "rollback"}, {"version", "from"}, {"version", "rollback"}, {"from", "rollback"}} {
+		cmd.MarkFlagsMutuallyExclusive(pair[0], pair[1])
+	}
 	return cmd
 }
 
-func checkUpdate(ctx context.Context, installed string, source releaseLister, prerelease bool) (updateCheck, error) {
-	running, ok := version.ParseRelease(installed)
-	if !ok {
-		return updateCheck{}, fmt.Errorf("this build (%s) is not a released version, so there is nothing to compare", installed)
-	}
-	list, err := source.Releases(ctx)
+// ownProgram returns the file of this program, without links.
+func ownProgram() (string, error) {
+	exe, err := os.Executable()
 	if err != nil {
-		return updateCheck{}, fmt.Errorf("cannot read the published versions: %w", err)
+		return "", err
 	}
-	res := updateCheck{Installed: installed}
-	if latest := update.Latest(list, running, prerelease); latest != nil {
+	return filepath.EvalSymlinks(exe)
+}
+
+// running returns the version of this program for a comparison.
+func (u updater) running() (version.Number, error) {
+	v, ok := version.ParseRelease(u.installed)
+	if !ok {
+		return v, fmt.Errorf("this build (%s) is not a released version, so there is nothing to compare", u.installed)
+	}
+	return v, nil
+}
+
+func (u updater) latest(ctx context.Context, running version.Number, prerelease bool) (*update.Release, error) {
+	list, err := u.source.Releases(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the published versions: %w", err)
+	}
+	return update.Latest(list, running, prerelease), nil
+}
+
+func (u updater) runCheck(cmd *cobra.Command, o updateOptions) error {
+	running, err := u.running()
+	if err != nil {
+		return notChecked(err)
+	}
+	latest, err := u.latest(cmd.Context(), running, o.prerelease)
+	if err != nil {
+		return notChecked(err)
+	}
+	res := updateCheck{Installed: u.installed}
+	if latest != nil {
 		res.Latest, res.Prerelease, res.URL = latest.Version, latest.Prerelease, latest.Page()
 		res.UpdateAvailable = latest.NewerThan(running)
 	}
-	return res, nil
+	if o.json {
+		err = writeJSON(cmd.OutOrStdout(), res)
+	} else {
+		err = printUpdateCheck(cmd.OutOrStdout(), res, o.prerelease)
+	}
+	if err != nil {
+		return notChecked(err)
+	}
+	if res.UpdateAvailable {
+		return errExitCode(updateExitAvailable)
+	}
+	return nil
 }
 
 func printUpdateCheck(w io.Writer, res updateCheck, prerelease bool) error {
@@ -116,4 +192,231 @@ func noVersionHint(installed string, prerelease bool) string {
 		return fmt.Sprintf("No version %d.x has been published yet.", running.Major())
 	}
 	return fmt.Sprintf("No stable version %d.x has been published yet; --prerelease includes pre-releases.", running.Major())
+}
+
+// runUpdate installs another version or, with --rollback, the previous one.
+func (u updater) runUpdate(cmd *cobra.Command, o updateOptions) error {
+	out := cmd.OutOrStdout()
+	if o.json {
+		out = cmd.ErrOrStderr() // stdout is for the JSON
+	}
+	p := &printer{w: out}
+	program, err := u.ready(cmd.Context(), cmd.InOrStdin(), o.rollback)
+	if err != nil {
+		return notChecked(err)
+	}
+	var res updateResult
+	if o.rollback {
+		res, err = u.goBack(cmd, p, program)
+	} else {
+		res, err = u.install(cmd, p, program, o)
+	}
+	if err != nil {
+		if _, ok := errors.AsType[update.RejectedError](err); ok {
+			return exitError{updateExitRejected, fmt.Errorf("%w; nothing was changed", err)}
+		}
+		return err
+	}
+	if o.json {
+		return writeJSON(cmd.OutOrStdout(), res)
+	}
+	return nil // also if the last message could not be written: the update is done
+}
+
+// ready checks what must be given before anything is downloaded and returns the program to
+// replace. The kept program can only return to itself: a way back if the installed one does
+// not start or has no "runnel update".
+func (u *updater) ready(ctx context.Context, in io.Reader, rollback bool) (string, error) {
+	program, err := u.program()
+	if err != nil {
+		return "", fmt.Errorf("cannot find the file of this program: %w", err)
+	}
+	if current, ok := update.Installed(program); ok {
+		if !rollback {
+			return "", fmt.Errorf("%s is the program before an update and only takes --rollback; run the installed one instead", program)
+		}
+		program = current
+		if u.installed, err = u.versionOf(ctx, program); err != nil {
+			u.installed = "unknown version"
+		}
+	}
+	if !u.console(in) {
+		return "", errors.New("an update needs a console to ask before it changes the program; without one, only --check works")
+	}
+	names, err := u.servicesOf(program)
+	if err != nil {
+		return "", fmt.Errorf("cannot find out whether a Windows service runs %s: %w", program, err)
+	}
+	if len(names) > 0 {
+		return "", fmt.Errorf("the Windows service %s runs %s; updating with a service is not supported yet, see \"Aktualisieren\" in the README for the steps",
+			strings.Join(names, ", "), program)
+	}
+	err = update.CheckFolder(program)
+	if err == nil && !rollback {
+		err = update.CheckKept(program)
+	}
+	if errors.Is(err, os.ErrPermission) {
+		err = fmt.Errorf("%w (run the console as administrator)", err)
+	}
+	return program, err
+}
+
+// servicesOf returns the names of the services that run program, also the stopped ones.
+func (u updater) servicesOf(program string) ([]string, error) {
+	list, err := u.services()
+	if errors.Is(err, winsvc.ErrNotSupported) {
+		return nil, nil
+	}
+	var names []string
+	for _, info := range list {
+		if sameFolder(info.Exe, program) { // the same file, whatever its path looks like
+			names = append(names, info.Name)
+		}
+	}
+	return names, err
+}
+
+// choose returns the archive to install, or nil if there is nothing to do.
+func (u updater) choose(ctx context.Context, p *printer, o updateOptions) (*update.Archive, error) {
+	running, err := u.running()
+	if err != nil {
+		return nil, err
+	}
+	if o.from != "" {
+		return update.Open(o.from)
+	}
+	var r *update.Release
+	if o.version != "" {
+		given, ok := update.NewRelease("v"+strings.TrimPrefix(o.version, "v"), false)
+		if !ok {
+			return nil, usageError{fmt.Errorf("invalid --version %q (expected e.g. 1.3.0)", o.version)}
+		}
+		r = &given
+	} else {
+		if r, err = u.latest(ctx, running, o.prerelease); err != nil {
+			return nil, err
+		}
+		if r == nil {
+			p.printf("%s\n", noVersionHint(u.installed, o.prerelease))
+			return nil, nil
+		}
+		if !r.NewerThan(running) {
+			p.printf("Runnel is up to date: installed is %s, the newest version is %s.\n", u.installed, r.Version)
+			return nil, nil
+		}
+	}
+	if r.Version == u.installed {
+		return nil, nil
+	}
+	p.printf("Downloading Runnel %s ...\n", r.Version)
+	return u.source.Download(ctx, *r)
+}
+
+func (u updater) install(cmd *cobra.Command, p *printer, program string, o updateOptions) (updateResult, error) {
+	ctx := cmd.Context()
+	res := updateResult{Previous: u.installed, Installed: u.installed, Program: program}
+	archive, err := u.choose(ctx, p, o)
+	if err != nil {
+		if _, ok := errors.AsType[update.RejectedError](err); ok {
+			return res, err
+		}
+		return res, notChecked(err)
+	}
+	if archive == nil || archive.Version == u.installed {
+		if o.version != "" || o.from != "" {
+			p.printf("Runnel %s is already installed.\n", u.installed)
+		}
+		return res, nil
+	}
+	u.describe(p, archive, program)
+	if err := confirm(ctx, p, cmd.InOrStdin(), fmt.Sprintf("Update to %s?", archive.Version)); err != nil {
+		return res, err
+	}
+	staged, err := archive.Stage(program)
+	if err != nil {
+		return res, fmt.Errorf("the update failed, %s is unchanged: %w", u.installed, err)
+	}
+	defer staged.Discard()
+	got, err := u.versionOf(ctx, staged.Path())
+	if err != nil {
+		return res, fmt.Errorf("the update failed, %s is unchanged: the new program: %w", u.installed, err)
+	}
+	if got != archive.Version {
+		return res, update.Rejected("the program in %s names version %q, expected %s", archive.Name, got, archive.Version)
+	}
+	if err := staged.Install(); err != nil {
+		return res, fmt.Errorf("the update failed: %w", err)
+	}
+	res.Updated, res.Installed, res.Kept = true, archive.Version, update.Kept(program)
+	back := "runnel"
+	if running, err := u.running(); err == nil && archive.OlderThan(running) {
+		back = filepath.Base(res.Kept) // the older version may not have "runnel update"
+	}
+	p.printf("Updated Runnel from %s to %s. The previous program is %s; \"%s update --rollback\" returns to it.\n", res.Previous, res.Installed, res.Kept, back)
+	p.printf("A \"runnel serve\" or \"runnel run\" that is still running keeps the old version until it ends.\n")
+	return res, nil
+}
+
+// describe says what the update does, before the question.
+func (u updater) describe(p *printer, a *update.Archive, program string) {
+	p.printf("\nInstalled: %s\nNew:       %s\nFrom:      %s\nReplaces:  %s (kept as %s)\n\n",
+		u.installed, a.Version, a.From, program, filepath.Base(update.Kept(program)))
+	if a.Prerelease {
+		p.printf("%s is a pre-release; the promises about stability do not apply to it.\n", a.Version)
+	}
+	if running, err := u.running(); err == nil && a.OlderThan(running) {
+		p.printf("%s is older than the installed version and may not read the run history and state written by it.\n", a.Version)
+	}
+	p.printf("The archive matches %s of the release. Where it comes from has not been checked. To check that, download\n"+
+		"the archive, run the GitHub CLI and install the archive with --from:\n  gh attestation verify %s --repo runnelhq/runnel\n", "SHA256SUMS", a.Name)
+}
+
+// goBack returns to the program before the last update.
+func (u updater) goBack(cmd *cobra.Command, p *printer, program string) (updateResult, error) {
+	ctx, kept := cmd.Context(), update.Kept(program)
+	res := updateResult{Previous: u.installed, Installed: u.installed, Program: program}
+	if _, err := os.Stat(kept); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			err = fmt.Errorf("there is no previous program (%s)", kept)
+		}
+		return res, notChecked(err)
+	}
+	before, err := u.versionOf(ctx, kept)
+	if err != nil {
+		return res, notChecked(err)
+	}
+	p.printf("Installed: %s\nPrevious:  %s\nReplaces:  %s (kept as %s)\n", u.installed, before, program, filepath.Base(kept))
+	if err := confirm(ctx, p, cmd.InOrStdin(), fmt.Sprintf("Return to %s?", before)); err != nil {
+		return res, err
+	}
+	if err := update.Exchange(program); err != nil {
+		return res, fmt.Errorf("the rollback failed: %w", err)
+	}
+	res.Updated, res.Installed, res.Kept = true, before, kept
+	p.printf("Returned from %s to %s. %s is kept as %s.\n", res.Previous, res.Installed, res.Previous, kept)
+	return res, nil
+}
+
+// confirm asks a question; every answer but yes ends the command with exit code 2, also
+// Ctrl+C.
+func confirm(ctx context.Context, p *printer, in io.Reader, question string) error {
+	p.printf("%s [y/N] ", question)
+	if p.err != nil {
+		return notChecked(p.err)
+	}
+	answer := make(chan string, 1)
+	go func() {
+		line, _ := bufio.NewReader(in).ReadString('\n')
+		answer <- strings.ToLower(strings.TrimSpace(line))
+	}()
+	select {
+	case a := <-answer:
+		if a == "y" || a == "yes" {
+			return nil
+		}
+	case <-ctx.Done():
+		p.printf("\n")
+	}
+	p.printf("Nothing was changed.\n")
+	return errExitCode(exitUsage)
 }
