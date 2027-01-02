@@ -198,57 +198,77 @@ func checkID(noun, id string) error {
 }
 
 func checkSetField(f SetField, fields map[string]bool) error {
-	name, ok := strings.CutPrefix(f.Field, "with.")
-	if (!ok || !configKeyPattern.MatchString(name)) && !fields[f.Field] {
+	name, config := strings.CutPrefix(f.Field, "with.")
+	if (!config || !configKeyPattern.MatchString(name)) && !fields[f.Field] {
 		return fmt.Errorf("field %q cannot be changed here", f.Field)
 	}
-	if len(f.Texts) > 0 {
-		if !ok || f.Value != nil || len(f.Map) > 0 || len(f.List) > 0 {
+	switch {
+	case len(f.Texts) > 0:
+		if !config || f.Value != nil || len(f.Map) > 0 || len(f.List) > 0 {
 			return fmt.Errorf("%s: a list of texts can only be set for a field of the configuration", f.Field)
 		}
 		return nil
-	}
-	if len(f.List) > 0 {
-		if !ok || f.Value != nil || len(f.Map) > 0 {
+	case len(f.List) > 0:
+		if !config || f.Value != nil || len(f.Map) > 0 {
 			return fmt.Errorf("%s: a list can only be set for a field of the configuration", f.Field)
 		}
-		for _, item := range f.List {
-			seen := map[string]bool{}
-			for _, kv := range item {
-				if !configKeyPattern.MatchString(kv.Key) || seen[kv.Key] {
-					return fmt.Errorf("%s: invalid or duplicate key %q", f.Field, kv.Key)
-				}
-				seen[kv.Key] = true
-				switch kv.Value.(type) {
-				case string, bool, float64, int:
-				default:
-					return fmt.Errorf("%s: %s: only a text, a number or true/false can be set here", f.Field, kv.Key)
-				}
-			}
-		}
-		return nil
-	}
-	if len(f.Map) > 0 {
-		if !ok || f.Value != nil {
+		return checkSetList(f)
+	case len(f.Map) > 0:
+		if !config || f.Value != nil {
 			return fmt.Errorf("%s: a mapping can only be set for a field of the configuration", f.Field)
 		}
+		return checkSetMap(f)
+	case f.Value != nil && !isScalar(f.Value):
+		return fmt.Errorf("%s: only a text, a number or true/false can be set here, not %T", f.Field, f.Value)
+	}
+	return nil
+}
+
+// isScalar reports values that are written in one line: a text, a number or true/false.
+func isScalar(v any) bool {
+	switch v.(type) {
+	case string, bool, float64, int:
+		return true
+	}
+	return false
+}
+
+// checkSetList checks the mappings of a list: their keys and that the values are scalars.
+func checkSetList(f SetField) error {
+	for _, item := range f.List {
 		seen := map[string]bool{}
-		for _, kv := range f.Map {
-			if !configKeyPattern.MatchString(kv.Key) || seen[kv.Key] {
-				return fmt.Errorf("%s: invalid or duplicate key %q", f.Field, kv.Key)
+		for _, kv := range item {
+			if err := checkSetKey(f.Field, kv.Key, seen); err != nil {
+				return err
 			}
-			seen[kv.Key] = true
-			if _, text := kv.Value.(string); !text {
-				return fmt.Errorf("%s: %s: the values of a mapping are texts", f.Field, kv.Key)
+			if !isScalar(kv.Value) {
+				return fmt.Errorf("%s: %s: only a text, a number or true/false can be set here", f.Field, kv.Key)
 			}
 		}
-		return nil
 	}
-	switch v := f.Value.(type) {
-	case nil, string, bool, float64, int:
-	default:
-		return fmt.Errorf("%s: only a text, a number or true/false can be set here, not %T", f.Field, v)
+	return nil
+}
+
+// checkSetMap checks a mapping: its keys and that the values are texts.
+func checkSetMap(f SetField) error {
+	seen := map[string]bool{}
+	for _, kv := range f.Map {
+		if err := checkSetKey(f.Field, kv.Key, seen); err != nil {
+			return err
+		}
+		if _, text := kv.Value.(string); !text {
+			return fmt.Errorf("%s: %s: the values of a mapping are texts", f.Field, kv.Key)
+		}
 	}
+	return nil
+}
+
+// checkSetKey checks a key and that it is not in seen, and adds it there.
+func checkSetKey(field, key string, seen map[string]bool) error {
+	if !configKeyPattern.MatchString(key) || seen[key] {
+		return fmt.Errorf("%s: invalid or duplicate key %q", field, key)
+	}
+	seen[key] = true
 	return nil
 }
 

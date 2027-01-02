@@ -137,37 +137,45 @@ func (e *editor) checkEntries() error {
 		if !ok {
 			return fmt.Errorf("the %s has no list %q", e.d.docNoun, en.List)
 		}
-		noun := entryNoun(en.List)
-		switch en.Op {
-		case "add":
-			if strings.TrimSpace(en.Name) == "" {
-				return fmt.Errorf("cannot add %s: the name is empty", noun)
-			}
-			if e.d.action != nil {
-				if err := e.checkMapEntry(en); err != nil {
-					return fmt.Errorf("cannot add %s: %w", noun, err)
-				}
-			}
-			continue
-		case "set", "delete", "move":
-		default:
-			return fmt.Errorf("unknown change %q of the %s", en.Op, en.List)
+		if err := e.checkEntry(en, n); err != nil {
+			return err
 		}
-		if en.Index < 0 || en.Index >= n {
-			return fmt.Errorf("cannot change %s #%d: it does not exist", noun, en.Index+1)
+	}
+	return nil
+}
+
+// checkEntry checks the edit of an entry in a list with n entries.
+func (e *editor) checkEntry(en EntryEdit, n int) error {
+	noun := entryNoun(en.List)
+	switch en.Op {
+	case "add":
+		if strings.TrimSpace(en.Name) == "" {
+			return fmt.Errorf("cannot add %s: the name is empty", noun)
 		}
-		switch en.Op {
-		case "move":
-			if to := en.Index + en.By; (en.By != -1 && en.By != 1) || to < 0 || to >= n {
-				return fmt.Errorf("cannot move %s #%d there", noun, en.Index+1)
+		if e.d.action != nil {
+			if err := e.checkMapEntry(en); err != nil {
+				return fmt.Errorf("cannot add %s: %w", noun, err)
 			}
-		case "set":
-			if !slices.Contains(e.entryFields(en.List), en.Field) {
-				return fmt.Errorf("field %q of a %s cannot be changed here", en.Field, noun)
-			}
-			if err := e.checkEntryValue(en); err != nil {
-				return fmt.Errorf("cannot change %s #%d: %w", noun, en.Index+1, err)
-			}
+		}
+		return nil
+	case "set", "delete", "move":
+	default:
+		return fmt.Errorf("unknown change %q of the %s", en.Op, en.List)
+	}
+	if en.Index < 0 || en.Index >= n {
+		return fmt.Errorf("cannot change %s #%d: it does not exist", noun, en.Index+1)
+	}
+	switch en.Op {
+	case "move":
+		if to := en.Index + en.By; (en.By != -1 && en.By != 1) || to < 0 || to >= n {
+			return fmt.Errorf("cannot move %s #%d there", noun, en.Index+1)
+		}
+	case "set":
+		if !slices.Contains(e.entryFields(en.List), en.Field) {
+			return fmt.Errorf("field %q of a %s cannot be changed here", en.Field, noun)
+		}
+		if err := e.checkEntryValue(en); err != nil {
+			return fmt.Errorf("cannot change %s #%d: %w", noun, en.Index+1, err)
 		}
 	}
 	return nil
