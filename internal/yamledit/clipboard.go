@@ -383,89 +383,114 @@ func pasteEdit(d *graphDoc, p Paste) (*graphEdit, Pasted, error) {
 	if err != nil {
 		return nil, Pasted{}, err
 	}
-	used := map[string]bool{}
-	for _, id := range d.steps {
-		used[id] = true
+	b := newPaster(d, c)
+	if err := b.addSteps(p.Targets); err != nil {
+		return nil, Pasted{}, err
 	}
-	res := Pasted{IDs: []string{}, Renamed: map[string]string{}}
-	ids := map[string]string{} // id in the clipboard → id in the file
+	if err := b.addLinks(); err != nil {
+		return nil, Pasted{}, err
+	}
+	// Notes have no id that tells whether they are pasted next to the copied ones.
+	placeSteps(b.edit.Move, c.notes, p.At, len(b.res.Renamed) > 0 || len(c.steps) == 0)
+	for _, n := range c.notes {
+		b.edit.Notes = append(b.edit.Notes, NoteEdit{Op: "add", Fields: noteMap(n)})
+	}
+	b.res.Notes = len(c.notes)
+	if len(b.res.Renamed) == 0 {
+		b.res.Renamed = nil
+	}
+	return b.edit, b.res, nil
+}
+
+// paster builds the edit that adds the content of the clipboard to a document.
+type paster struct {
+	d    *graphDoc
+	clip *clipSteps
+	edit *graphEdit
+	res  Pasted
+	used map[string]bool   // ids of the file and of the pasted steps
+	ids  map[string]string // id in the clipboard → id in the file
+}
+
+// newPaster gives the copied steps their ids in the file: new ones where the id is taken.
+func newPaster(d *graphDoc, c *clipSteps) *paster {
+	b := &paster{d: d, clip: c, edit: &graphEdit{Move: map[string]model.Point{}},
+		res: Pasted{IDs: []string{}, Renamed: map[string]string{}}, used: map[string]bool{}, ids: map[string]string{}}
+	for _, id := range d.steps {
+		b.used[id] = true
+	}
 	for _, s := range c.steps {
 		id := s.ID
-		if used[id] {
-			id = freeID(id, used)
-			res.Renamed[s.ID] = id
+		if b.used[id] {
+			id = freeID(id, b.used)
+			b.res.Renamed[s.ID] = id
 		}
-		used[id] = true
-		if _, dup := ids[s.ID]; !dup {
-			ids[s.ID] = id
+		b.used[id] = true
+		if _, dup := b.ids[s.ID]; !dup {
+			b.ids[s.ID] = id
 		}
 	}
+	return b
+}
 
-	g := &graphEdit{Move: map[string]model.Point{}}
+// addSteps inserts the copied steps; what they name of each other follows the new ids.
+func (b *paster) addSteps(targets func(typ string) [][]string) error {
 	// Duplicate ids in the pasted text: every step gets its own id.
 	seen := map[string]bool{}
-	for _, s := range c.steps {
-		id := ids[s.ID]
+	for _, s := range b.clip.steps {
+		id := b.ids[s.ID]
 		if seen[s.ID] {
-			id = freeID(s.ID, used)
-			used[id] = true
+			id = freeID(s.ID, b.used)
+			b.used[id] = true
 		}
 		seen[s.ID] = true
 		lines := slices.Clone(s.Lines)
-		if id != s.ID {
-			if !renameIDLine(lines, s.ID, id) {
-				return nil, Pasted{}, fmt.Errorf("cannot paste %s %q: its id cannot be changed; change it in the YAML text", d.noun, s.ID)
-			}
+		if id != s.ID && !renameIDLine(lines, s.ID, id) {
+			return fmt.Errorf("cannot paste %s %q: its id cannot be changed; change it in the YAML text", b.d.noun, s.ID)
 		}
 		n := 0
-		keys := targetKeys(p.Targets, s.Type)
+		keys := targetKeys(targets, s.Type)
 		for j := range lines {
-			if d.stepsKey == "actions" {
-				lines[j], n = renameResults(lines[j], res.Renamed, n)
+			if b.d.stepsKey == "actions" {
+				lines[j], n = renameResults(lines[j], b.res.Renamed, n)
 			} else {
-				lines[j], n = renameTargets(lines[j], res.Renamed, n, keys)
+				lines[j], n = renameTargets(lines[j], b.res.Renamed, n, keys)
 			}
 		}
-		res.References += n
-		g.Insert = append(g.Insert, rawStep{ID: id, Lines: lines})
-		res.IDs = append(res.IDs, id)
-		if pos, ok := c.layout[s.ID]; ok {
-			g.Move[id] = pos
+		b.res.References += n
+		b.edit.Insert = append(b.edit.Insert, rawStep{ID: id, Lines: lines})
+		b.res.IDs = append(b.res.IDs, id)
+		if pos, ok := b.clip.layout[s.ID]; ok {
+			b.edit.Move[id] = pos
 		}
 	}
+	return nil
+}
 
-	for _, l := range c.links {
-		from, okFrom := ids[l.From]
-		to, okTo := ids[l.To]
+// addLinks adds the copied links between the pasted steps.
+func (b *paster) addLinks() error {
+	for _, l := range b.clip.links {
+		from, okFrom := b.ids[l.From]
+		to, okTo := b.ids[l.To]
 		if !okFrom || !okTo {
 			continue // links to steps that were not copied are left out
 		}
-		if d.stepsKey == "actions" {
-			when, n := renameResults(l.When, res.Renamed, 0)
-			res.References += n
+		if b.d.stepsKey == "actions" {
+			when, n := renameResults(l.When, b.res.Renamed, 0)
+			b.res.References += n
 			if err := checkWhen(when); err != nil {
-				return nil, Pasted{}, fmt.Errorf("cannot paste the link from %q to %q: %w", l.From, l.To, err)
+				return fmt.Errorf("cannot paste the link from %q to %q: %w", l.From, l.To, err)
 			}
-			g.AddLinks = append(g.AddLinks, workflowLinkItem(model.Link{From: from, To: to, When: when, Loop: l.Loop, Disabled: l.Disabled}))
+			b.edit.AddLinks = append(b.edit.AddLinks, workflowLinkItem(model.Link{From: from, To: to, When: when, Loop: l.Loop, Disabled: l.Disabled}))
 		} else {
 			if err := checkLinkType(l.Type); err != nil {
-				return nil, Pasted{}, fmt.Errorf("cannot paste the link from %q to %q: %w", l.From, l.To, err)
+				return fmt.Errorf("cannot paste the link from %q to %q: %w", l.From, l.To, err)
 			}
-			g.AddLinks = append(g.AddLinks, pipelineLinkItem(model.PipelineLink{From: from, To: to, Type: l.Type}))
+			b.edit.AddLinks = append(b.edit.AddLinks, pipelineLinkItem(model.PipelineLink{From: from, To: to, Type: l.Type}))
 		}
-		res.Links++
+		b.res.Links++
 	}
-
-	// Notes have no id that tells whether they are pasted next to the copied ones.
-	placeSteps(g.Move, c.notes, p.At, len(res.Renamed) > 0 || len(c.steps) == 0)
-	for _, n := range c.notes {
-		g.Notes = append(g.Notes, NoteEdit{Op: "add", Fields: noteMap(n)})
-	}
-	res.Notes = len(c.notes)
-	if len(res.Renamed) == 0 {
-		res.Renamed = nil
-	}
-	return g, res, nil
+	return nil
 }
 
 // placeSteps moves the pasted steps and notes to at (the top-left one), or a little away

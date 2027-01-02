@@ -79,21 +79,15 @@ var headFields = []string{"kind", "apiVersion"}
 // use; removed names them. After "read" of a mail trigger removes moveTo, which only
 // "move" uses.
 func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed []string, err error) {
-	order := formFields[kind]
-	field, sub, nested := strings.Cut(f.Field, ".")
-	deep := kind == model.KindTrigger && (model.HMACPath(f.Field) || slices.Contains(retryFields, f.Field))
-	if !slices.Contains(order, field+map[bool]string{true: "."}[nested]) || nested && !configKeyPattern.MatchString(sub) && !deep {
-		return nil, nil, fmt.Errorf("field %q cannot be set in the form", f.Field)
+	if err := checkFileField(kind, f); err != nil {
+		return nil, nil, err
 	}
 	m, err := nestedMaps(f.Map)
 	if err != nil {
 		return nil, nil, err
 	}
-	if f.Value == nil && len(f.Map) == 0 && (field == "type" || field == "name") {
-		return nil, nil, fmt.Errorf("the %s of a %s cannot be removed", field, strings.ToLower(kind))
-	}
-	if f.Value == nil && len(f.Map) == 0 && kind == model.KindTrigger && slices.Contains(targetFields, field) {
-		return nil, nil, fmt.Errorf("the %s of a trigger cannot be removed; set the workflow or pipeline to start instead", field)
+	if err := checkRemoveField(kind, f); err != nil {
+		return nil, nil, err
 	}
 	text := string(data)
 	eol := "\n"
@@ -121,27 +115,13 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 		}
 		value = inFileOrder(m, existing)
 	}
-	if err := e.setField(top, e.insertAfter(append(slices.Clone(headFields), order...), field), "", f.Field, value); err != nil {
+	field, _, _ := strings.Cut(f.Field, ".")
+	if err := e.setField(top, e.insertAfter(append(slices.Clone(headFields), formFields[kind]...), field), "", f.Field, value); err != nil {
 		return nil, nil, err
 	}
-	if kind == model.KindTrigger && field == "type" {
-		var from string
-		if v := valueOf(top, "type"); v != nil {
-			from = v.GetToken().Value
-		}
-		if removed, err = e.removeUnused(from, fmt.Sprint(f.Value)); err != nil {
+	if kind == model.KindTrigger {
+		if removed, err = e.removeReplaced(f, value != nil); err != nil {
 			return nil, nil, err
-		}
-	}
-	if kind == model.KindTrigger && slices.Contains(targetFields, field) {
-		e.removeOtherTargets(field)
-	}
-	if kind == model.KindTrigger && value != nil && slices.Contains(sourceFields, f.Field) {
-		e.removeOtherSource(f.Field)
-	}
-	if kind == model.KindTrigger && f.Field == "with.after" && f.Value == model.MailRead {
-		if kv := keyOf(entries(valueOf(top, "with")), "moveTo"); kv != nil {
-			e.remove(kv)
 		}
 	}
 	res := strings.Join(applyLineEdits(e.lines, e.edits), eol)
@@ -152,6 +132,61 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 		return nil, nil, fmt.Errorf("the edit could not be applied to %s: %w", name, err)
 	}
 	return []byte(res), removed, nil
+}
+
+// checkFileField checks that the form of a file of this kind has the field.
+func checkFileField(kind string, f FileField) error {
+	field, sub, nested := strings.Cut(f.Field, ".")
+	if nested {
+		field += "."
+	}
+	deep := kind == model.KindTrigger && (model.HMACPath(f.Field) || slices.Contains(retryFields, f.Field))
+	if !slices.Contains(formFields[kind], field) || nested && !configKeyPattern.MatchString(sub) && !deep {
+		return fmt.Errorf("field %q cannot be set in the form", f.Field)
+	}
+	return nil
+}
+
+// checkRemoveField refuses to remove a field that the file needs.
+func checkRemoveField(kind string, f FileField) error {
+	if f.Value != nil || len(f.Map) > 0 {
+		return nil
+	}
+	field, _, _ := strings.Cut(f.Field, ".")
+	if field == "type" || field == "name" {
+		return fmt.Errorf("the %s of a %s cannot be removed", field, strings.ToLower(kind))
+	}
+	if kind == model.KindTrigger && slices.Contains(targetFields, field) {
+		return fmt.Errorf("the %s of a trigger cannot be removed; set the workflow or pipeline to start instead", field)
+	}
+	return nil
+}
+
+// removeReplaced removes the fields of a trigger that the changed field f replaces or that
+// no longer have a use; set: f got a value. removed names those of an earlier type.
+func (e *editor) removeReplaced(f FileField, set bool) (removed []string, err error) {
+	field, _, _ := strings.Cut(f.Field, ".")
+	if field == "type" {
+		var from string
+		if v := valueOf(e.top, "type"); v != nil {
+			from = v.GetToken().Value
+		}
+		if removed, err = e.removeUnused(from, fmt.Sprint(f.Value)); err != nil {
+			return nil, err
+		}
+	}
+	if slices.Contains(targetFields, field) {
+		e.removeOtherTargets(field)
+	}
+	if set && slices.Contains(sourceFields, f.Field) {
+		e.removeOtherSource(f.Field)
+	}
+	if f.Field == "with.after" && f.Value == model.MailRead {
+		if kv := keyOf(entries(valueOf(e.top, "with")), "moveTo"); kv != nil {
+			e.remove(kv)
+		}
+	}
+	return removed, nil
 }
 
 // insertAfter returns the line after which a missing field goes: after the nearest
