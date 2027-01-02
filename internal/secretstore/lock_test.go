@@ -124,6 +124,11 @@ func TestConcurrentSetProcesses(t *testing.T) {
 
 func TestConcurrentSetGoroutines(t *testing.T) {
 	s, project := newStore(t)
+	// On a slow disk, the changes together take longer than one may wait for the lock
+	// (TestLockTimeout); here only matters that none is lost.
+	old := lockWait
+	lockWait = time.Minute
+	defer func() { lockWait = old }()
 	const n = 20
 	var wg sync.WaitGroup
 	errs := make(chan error, n*6)
