@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/filelock"
+	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/vars"
 )
 
@@ -114,19 +115,6 @@ func User() (*Store, error) {
 		}
 	}
 	return &Store{Dir: filepath.Join(base, "runnel", "secrets")}, nil
-}
-
-// projectKey is the absolute, cleaned project folder; on Windows in lower case.
-func projectKey(dir string) (string, error) {
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return "", err
-	}
-	key := filepath.Clean(abs)
-	if runtime.GOOS == "windows" {
-		key = strings.ToLower(key) // C:\Data and c:\data are the same folder
-	}
-	return key, nil
 }
 
 // path returns the file of a project: the name of its folder and 16 hex digits of a
@@ -237,7 +225,7 @@ func (s *Store) update(key string, change func(f *file) (bool, error)) error {
 
 // List returns the secrets of a project, sorted by name; it needs no key.
 func (s *Store) List(projectDir string) ([]Info, error) {
-	key, err := projectKey(projectDir)
+	key, err := paths.ProjectKey(projectDir)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +243,7 @@ func (s *Store) List(projectDir string) ([]Info, error) {
 
 // Has reports whether a secret of a project is set; it needs no key.
 func (s *Store) Has(projectDir, name string) (bool, error) {
-	key, err := projectKey(projectDir)
+	key, err := paths.ProjectKey(projectDir)
 	if err != nil {
 		return false, err
 	}
@@ -270,7 +258,7 @@ func (s *Store) Has(projectDir, name string) (bool, error) {
 // Get returns the value of a secret of a project; ok is false if it is not set. Errors
 // never contain a value.
 func (s *Store) Get(projectDir, name string) (value string, ok bool, err error) {
-	key, err := projectKey(projectDir)
+	key, err := paths.ProjectKey(projectDir)
 	if err != nil {
 		return "", false, err
 	}
@@ -322,7 +310,7 @@ func (s *Store) put(projectDir, name, value string, now time.Time, replace bool)
 	if len(value) > MaxValue {
 		return false, fmt.Errorf("the value is larger than %d MB", MaxValue>>20)
 	}
-	key, err := projectKey(projectDir)
+	key, err := paths.ProjectKey(projectDir)
 	if err != nil {
 		return false, err
 	}
@@ -357,7 +345,7 @@ func (s *Store) put(projectDir, name, value string, now time.Time, replace bool)
 
 // Delete removes a secret of a project; false if it was not set. It needs no key.
 func (s *Store) Delete(projectDir, name string) (bool, error) {
-	key, err := projectKey(projectDir)
+	key, err := paths.ProjectKey(projectDir)
 	if err != nil {
 		return false, err
 	}

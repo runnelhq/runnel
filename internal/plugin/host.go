@@ -27,6 +27,7 @@ import (
 	"github.com/runnelhq/runnel/internal/proc"
 	"github.com/runnelhq/runnel/internal/schema"
 	"github.com/runnelhq/runnel/internal/transform"
+	"github.com/runnelhq/runnel/internal/vars"
 )
 
 // ProtocolVersion is the version of the protocol this host speaks (ADR 0019, Nachtrag 2026-11-24).
@@ -51,7 +52,7 @@ type Options struct {
 	Log func(level slog.Level, msg string)
 	// Mask replaces secrets in everything that comes back from the plugin: log lines,
 	// error messages and outputs (nil: nothing is replaced).
-	Mask func(string) string
+	Mask *vars.Mask
 }
 
 // Info is the answer of the plugin to initialize.
@@ -410,7 +411,7 @@ func (pr *Process) Execute(ctx context.Context, typ string, config map[string]an
 	if err := pr.call(ctx, "action.execute", params, &res); err != nil {
 		return nil, err
 	}
-	return pr.maskValue(res.Output), nil
+	return pr.opts.Mask.Value(res.Output), nil
 }
 
 // Close ends the plugin: shutdown, then stdin closed; a plugin that does not end within
@@ -492,29 +493,4 @@ func (pr *Process) lastLines() string {
 	return strings.Join(pr.stderr, " | ")
 }
 
-func (pr *Process) mask(s string) string {
-	if pr.opts.Mask == nil {
-		return s
-	}
-	return pr.opts.Mask(s)
-}
-
-// maskValue masks the texts in an output of the plugin (nested lists and maps too).
-func (pr *Process) maskValue(v any) any {
-	if pr.opts.Mask == nil {
-		return v
-	}
-	switch t := v.(type) {
-	case string:
-		return pr.opts.Mask(t)
-	case []any:
-		for i := range t {
-			t[i] = pr.maskValue(t[i])
-		}
-	case map[string]any:
-		for k := range t {
-			t[k] = pr.maskValue(t[k])
-		}
-	}
-	return v
-}
+func (pr *Process) mask(s string) string { return pr.opts.Mask.String(s) }

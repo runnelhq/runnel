@@ -114,15 +114,15 @@ func DefaultBase() (string, error) {
 // ProjectDir returns the folder of a project's history in base: the name of the
 // project folder and the first 8 characters of SHA-256 over its absolute path.
 func ProjectDir(base, projectDir string) (string, error) {
-	abs, err := filepath.Abs(projectDir)
+	key, err := paths.ProjectKey(projectDir)
 	if err != nil {
 		return "", err
 	}
-	key := filepath.Clean(abs)
-	if runtime.GOOS == "windows" {
-		key = strings.ToLower(key) // C:\Data and c:\data are the same folder
-	}
 	sum := sha256.Sum256([]byte(key))
+	abs, err := filepath.Abs(projectDir) // the name keeps its case, also on Windows
+	if err != nil {
+		return "", err
+	}
 	name := filepath.Base(abs)
 	if name == "" || name == "." || name == string(filepath.Separator) || strings.HasSuffix(name, ":\\") {
 		name = "project"

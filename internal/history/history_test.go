@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -356,5 +357,16 @@ func TestFindWhileWriting(t *testing.T) {
 	})
 	if err != nil {
 		t.Error(err)
+	}
+}
+
+// The folder of a project keeps its name, so that a new version finds its history.
+func TestProjectDirName(t *testing.T) {
+	project, want := "/data/Sales", "Sales-b6d9e877"
+	if runtime.GOOS == "windows" {
+		project, want = `C:\Data\Sales`, "Sales-bba06441"
+	}
+	if dir, err := ProjectDir("base", project); err != nil || filepath.Base(dir) != want {
+		t.Errorf("folder %q %v, want %q", filepath.Base(dir), err, want)
 	}
 }

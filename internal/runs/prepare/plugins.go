@@ -38,11 +38,7 @@ func newPluginSession(projectDir, environment string, mask *vars.Mask) *plugin.S
 	if err != nil {
 		return nil
 	}
-	var m func(string) string
-	if mask != nil {
-		m = mask.String
-	}
-	return plugin.NewSession(projectDir, environment, store, m)
+	return plugin.NewSession(projectDir, environment, store, mask)
 }
 
 // TestConnection tests a resolved connection of the project in projectDir: built-in types
@@ -55,9 +51,5 @@ func TestConnection(ctx context.Context, projectDir string, c connection.Resolve
 	if err != nil {
 		return "", err
 	}
-	var m func(string) string
-	if mask != nil {
-		m = mask.String
-	}
-	return plugin.TestConnection(ctx, projectDir, store, c, m)
+	return plugin.TestConnection(ctx, projectDir, store, c, mask)
 }

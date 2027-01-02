@@ -7,9 +7,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/runnelhq/runnel/internal/paths"
 )
 
 // testKey is a fixed master key for tests (never use it elsewhere).
@@ -152,7 +155,7 @@ func TestTampered(t *testing.T) {
 	// The file of another project, copied over.
 	_ = os.WriteFile(path, orig, 0o600)
 	other := t.TempDir()
-	otherKey, _ := projectKey(other)
+	otherKey, _ := paths.ProjectKey(other)
 	_, f = readFile(t, s)
 	f.Project = otherKey
 	writeFile(t, s.path(otherKey), f)
@@ -283,5 +286,17 @@ func TestMasterKeyBeforeDPAPI(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(s.Dir, keyFile)); !os.IsNotExist(err) {
 			t.Fatalf("machine=%v: key file made although %s is set: %v", machine, MasterKeyEnv, err)
 		}
+	}
+}
+
+// The file of a project keeps its name, so that a new version finds its secrets.
+func TestFileName(t *testing.T) {
+	project, want := "/data/Sales", "Sales-b6d9e877a0d7dd28.json"
+	if runtime.GOOS == "windows" {
+		project, want = `C:\Data\Sales`, "sales-bba06441911cff8b.json"
+	}
+	key, err := paths.ProjectKey(project)
+	if name := filepath.Base((&Store{}).path(key)); err != nil || name != want {
+		t.Errorf("file %q %v, want %q", name, err, want)
 	}
 }

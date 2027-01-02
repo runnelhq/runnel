@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/runnelhq/runnel/internal/paths"
 )
 
 func TestCopy(t *testing.T) {
@@ -71,7 +73,7 @@ func TestCopyEncryptsAnew(t *testing.T) {
 	if _, err := Copy(user, service, project, nil, false, now); err != nil {
 		t.Fatal(err)
 	}
-	key, _ := projectKey(project)
+	key, _ := paths.ProjectKey(project)
 	data, err := os.ReadFile(service.path(key))
 	if err != nil {
 		t.Fatal(err)
