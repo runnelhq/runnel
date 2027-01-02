@@ -306,3 +306,20 @@ links:
 	expect(t, do(t, s, "POST", "/api/v1/plugins/demo/trust", mustJSON(t, map[string]string{"hash": p.Hash})), http.StatusOK, `"trusted"`)
 	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path":"plugins/demo/actions/query.action.yaml"}`), http.StatusOK, "type no.such is not allowed in a composite action of a plugin")
 }
+
+// Steps of composite actions of the project count as uses of a plugin, those of its own
+// composite actions do not.
+func TestPluginsUsesInComposite(t *testing.T) {
+	dir, s := newProject(t)
+	writeDemoPlugin(t, dir, "db.example.com")
+	block := "apiVersion: runnel/v1\nkind: Action\nlabel: Say\nactions:\n  - { id: start, type: core.start }\n  - { id: say, type: demo.echo, with: { text: hi } }\nlinks:\n  - { from: start, to: say }\n"
+	writeFile(t, filepath.Join(dir, "actions", "say.action.yaml"), block)
+	writeFile(t, filepath.Join(dir, "plugins", "demo", "actions", "own.action.yaml"), block)
+	var got []string
+	for _, u := range getPlugins(t, s).Plugins[0].Uses {
+		got = append(got, u.File+" "+u.Kind+" "+u.ID+" "+u.Type)
+	}
+	if strings.Join(got, ", ") != "actions/say.action.yaml action say demo.echo, connections/svc.connection.yaml connection svc demo" {
+		t.Errorf("uses %v", got)
+	}
+}

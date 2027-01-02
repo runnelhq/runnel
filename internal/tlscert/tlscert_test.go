@@ -52,6 +52,14 @@ func TestSelfSigned(t *testing.T) {
 	if _, created, _ := SelfSigned(dir, []string{"localhost", "srv02"}, ips, now); !created {
 		t.Error("not renewed for a new name")
 	}
+	// Made while the clock was a year ahead: after it was set right, clients would refuse it.
+	ahead := t.TempDir()
+	if _, _, err := SelfSigned(ahead, dns, ips, now.AddDate(1, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if c, created, err := SelfSigned(ahead, dns, ips, now); err != nil || !created || now.Before(c.Leaf.NotBefore) {
+		t.Errorf("not valid yet: created %v, %v", created, err)
+	}
 	if fp := Fingerprint(c); len(fp) != 95 || strings.Count(fp, ":") != 31 {
 		t.Errorf("fingerprint %q", fp)
 	}
