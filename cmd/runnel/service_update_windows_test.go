@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -9,7 +10,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc/mgr"
 )
 
@@ -55,9 +58,7 @@ func TestServiceUpdate(t *testing.T) {
 	if err := os.WriteFile(target, []byte("new"), 0o755); err == nil {
 		t.Fatal("replaced the runnel.exe of the running service")
 	}
-	if err := os.Rename(target, filepath.Join(folder, "runnel-old.exe")); err != nil {
-		t.Fatalf("rename the running runnel.exe: %v", err)
-	}
+	renameFile(t, target, filepath.Join(folder, "runnel-old.exe"))
 	copyFile(t, newExe, target)
 	s.runnel("service", "stop", "--name", s.name)
 	s.runnel("service", "start", "--name", s.name)
@@ -69,12 +70,8 @@ func TestServiceUpdate(t *testing.T) {
 
 	// W62: the way back as in README: stop, old file back, start.
 	s.runnel("service", "stop", "--name", s.name)
-	if err := os.Rename(target, filepath.Join(folder, "runnel-new.exe")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(filepath.Join(folder, "runnel-old.exe"), target); err != nil {
-		t.Fatal(err)
-	}
+	renameFile(t, target, filepath.Join(folder, "runnel-new.exe"))
+	renameFile(t, filepath.Join(folder, "runnel-old.exe"), target)
 	s.runnel("service", "start", "--name", s.name)
 	s.waitHealth(func(h health) bool { return h.Status == "ok" && h.Version == "v0.0.1-old" })
 
@@ -102,6 +99,26 @@ func buildVersion(t *testing.T, version string) string {
 		t.Fatalf("build runnel.exe %s: %v\n%s", version, err, out)
 	}
 	return exe
+}
+
+// renameFile renames a file, for up to 20 seconds again while another process has it open:
+// a virus scanner does so for a moment with a new or just started program. A file that the
+// running service itself kept from being renamed would still fail the test.
+func renameFile(t *testing.T, from, to string) {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		err := os.Rename(from, to)
+		if err == nil {
+			return
+		}
+		inUse := errors.Is(err, windows.ERROR_SHARING_VIOLATION) || errors.Is(err, windows.ERROR_ACCESS_DENIED)
+		if !inUse || time.Now().After(deadline) {
+			t.Fatal(err)
+		}
+		t.Logf("%v; trying again", err)
+		time.Sleep(200 * time.Millisecond)
+	}
 }
 
 func copyFile(t *testing.T, from, to string) {
