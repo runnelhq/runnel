@@ -5,5 +5,9 @@
   "modified": true,
   "goVersion": "go1.26.12",
   "os": "windows",
-  "arch": "amd64"
+  "arch": "amd64",
+  "formats": {
+    "history": 1,
+    "state": 1
+  }
 }

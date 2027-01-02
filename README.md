@@ -329,8 +329,8 @@ stabile Version derselben Major-Version; `--prerelease` bezieht Vorabversionen e
 Exit-Code 0: aktuell, 4: neuere Version vorhanden, 2: nicht geprüft (z. B. GitHub nicht erreichbar). Eine geplante Aufgabe
 kann damit neue Versionen melden. Runnel sucht nie von selbst.
 
-**Mit einem Befehl, ohne Windows-Dienst:** `runnel update` lädt die neueste Version, vergleicht sie mit `SHA256SUMS`, fragt
-nach und tauscht die Datei. Liegt sie z. B. unter `C:\Program Files`, die Konsole „als Administrator“ öffnen.
+**Mit einem Befehl:** `runnel update` lädt die neueste Version, vergleicht sie mit `SHA256SUMS`, fragt nach und tauscht die
+Datei. Mit einem Windows-Dienst oder unter `C:\Program Files` die Konsole „als Administrator“ öffnen.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -339,12 +339,23 @@ nach und tauscht die Datei. Liegt sie z. B. unter `C:\Program Files`, die Konsol
 | `runnel update --from D:\runnel_1.3.0_windows_amd64.zip` | ein Archiv vom Datenträger; `SHA256SUMS` des Releases liegt daneben |
 | `runnel update --rollback` | zurück zum vorigen Programm; es bleibt als `runnel-old.exe` liegen und kennt den Schalter auch selbst |
 
+Startet ein Windows-Dienst diese `runnel.exe`, gehört er zum Update; auch mehrere Dienste sind möglich:
+
+1. Die neue Version prüft die Projekte der Dienste (`validate`). Findet sie Fehler in Dateien, die für die alte fehlerfrei
+   sind, endet das Update, bevor etwas geändert ist.
+2. Die laufenden Dienste stoppen, die Datei wird getauscht, die Dienste starten wieder. Gestoppte bleiben gestoppt.
+3. Jeder Dienst muss mit der neuen Version antworten und darf bei Triggern und Run-Historie keine neuen Probleme melden.
+   Sonst kommt die alte Version von selbst zurück.
+
 - Die Herkunft prüft der Befehl noch nicht, nur die Prüfsumme; er nennt den Aufruf dafür (siehe oben).
 - Ohne Konsole, z. B. in einer geplanten Aufgabe, bricht er ab.
 - `runnel serve` und `runnel run`, die gerade laufen, behalten die alte Version bis zu ihrem Ende.
 - Exit-Code 0: aktualisiert oder schon aktuell, 1: gescheitert, 2: nicht begonnen, 3: Archiv abgelehnt, nichts geändert.
 
-**Von Hand, mit Windows-Dienst:** Startet ein Dienst diese `runnel.exe`, lehnt `runnel update` noch ab. Dann geht es so:
+- Ändert eine neue Version das Format von Run-Historie oder Zustand, lehnt der Befehl bei Diensten noch ab. Keine
+  Version 1.x tut das bisher.
+
+**Von Hand**, z. B. wenn der Befehl ablehnt oder die installierte Version ihn noch nicht kennt (vor 1.3):
 
 **1. Laden und prüfen.** Das ZIP der neuen Version und `SHA256SUMS` aus den
 [Releases](https://github.com/runnelhq/runnel/releases) laden. Die Prüfsumme muss mit der Zeile in `SHA256SUMS`

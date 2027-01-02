@@ -3,5 +3,8 @@
   "previous": "v1.2.0",
   "installed": "v1.3.0",
   "program": "C:\\Runnel\\runnel.exe",
-  "kept": "C:\\Runnel\\runnel-old.exe"
+  "kept": "C:\\Runnel\\runnel-old.exe",
+  "restarted": [
+    "runnel"
+  ]
 }

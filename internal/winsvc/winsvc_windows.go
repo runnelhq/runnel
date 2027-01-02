@@ -355,7 +355,7 @@ func grant(dir, account string, access windows.ACCESS_MASK) error {
 // Uninstall stops the service if it runs, removes it and its event source. The log
 // files are kept.
 func Uninstall(name string, progress func(string)) error {
-	if err := Stop(name, StopWait, progress); err != nil && !errors.Is(err, errNotRunning) {
+	if err := Stop(name, StopWait, progress); err != nil && !errors.Is(err, ErrNotRunning) {
 		return err
 	}
 	m, err := connect()
@@ -396,8 +396,6 @@ func Start(name string) error {
 	return nil
 }
 
-var errNotRunning = errors.New("not running")
-
 // Stop stops the service and waits up to wait until it has stopped; progress gets a
 // message while it waits.
 func Stop(name string, wait time.Duration, progress func(string)) error {
@@ -416,7 +414,7 @@ func Stop(name string, wait time.Duration, progress func(string)) error {
 		return explain(err, name)
 	}
 	if st.State == svc.Stopped {
-		return fmt.Errorf("service %q is not running: %w", name, errNotRunning)
+		return fmt.Errorf("service %q is not running: %w", name, ErrNotRunning)
 	}
 	if st.State != svc.StopPending {
 		if _, err := s.Control(svc.Stop); err != nil {

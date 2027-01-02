@@ -19,8 +19,8 @@ import (
 // FileName is the name of the file with the state in the folder of a project.
 const FileName = "state.db"
 
-// version is that of the tables (PRAGMA user_version).
-const version = 1
+// Format is the version of the tables (PRAGMA user_version).
+const Format = 1
 
 // ErrNewer is returned for a file written by a newer runnel; it is not changed.
 var ErrNewer = errors.New("the state was written by a newer runnel")
@@ -76,7 +76,7 @@ func tables(ctx context.Context, q querier) (bool, error) {
 	if err := q.QueryRowContext(ctx, "PRAGMA user_version").Scan(&v); err != nil {
 		return false, err
 	}
-	if v > version {
+	if v > Format {
 		return false, ErrNewer
 	}
 	return v > 0, nil
@@ -191,7 +191,7 @@ func change(ctx context.Context, dir string, fn func(tx *sql.Tx) error) error {
 	case err != nil:
 		return err
 	case !ok:
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf("%s; PRAGMA user_version = %d", createTable, version)); err != nil {
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("%s; PRAGMA user_version = %d", createTable, Format)); err != nil {
 			return err
 		}
 	}

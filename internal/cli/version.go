@@ -5,8 +5,18 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/runnelhq/runnel/internal/history"
+	"github.com/runnelhq/runnel/internal/state"
+	"github.com/runnelhq/runnel/internal/update"
 	"github.com/runnelhq/runnel/internal/version"
 )
+
+// versionInfo is the JSON of "runnel version --json".
+type versionInfo struct {
+	version.Info
+	// Formats tell "runnel update" whether another version can read the files of this one.
+	Formats update.Formats `json:"formats"`
+}
 
 func newVersionCommand() *cobra.Command {
 	var (
@@ -18,7 +28,7 @@ func newVersionCommand() *cobra.Command {
 		Short: "Print version information",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			info := version.Get()
+			info := versionInfo{version.Get(), update.Formats{History: history.Format(), State: state.Format}}
 			switch {
 			case asJSON:
 				enc := json.NewEncoder(cmd.OutOrStdout())

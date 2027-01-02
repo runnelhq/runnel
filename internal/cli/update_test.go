@@ -8,10 +8,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/runnelhq/runnel/internal/history"
+	"github.com/runnelhq/runnel/internal/state"
 	"github.com/runnelhq/runnel/internal/update"
 	"github.com/runnelhq/runnel/internal/update/updatetest"
 	"github.com/runnelhq/runnel/internal/winsvc"
@@ -130,8 +134,15 @@ func withProgram(t *testing.T) (u updater, program, published string) {
 	return updater{
 		installed: "v1.2.0", source: publishedFiles{releases(t, tags...), published},
 		program:  func() (string, error) { return program, nil },
-		services: func() ([]winsvc.Info, error) { return nil, winsvc.ErrNotSupported },
-		console:  func(io.Reader) bool { return true },
+		services: &fakeServices{listErr: winsvc.ErrNotSupported},
+		formatsOf: func(context.Context, string) (update.Formats, error) {
+			return update.Formats{History: history.Format(), State: state.Format}, nil
+		},
+		check: func(context.Context, string, string, string) (update.ProjectCheck, error) {
+			return update.ProjectCheck{}, nil
+		},
+		startWait: 100 * time.Millisecond,
+		console:   func(io.Reader) bool { return true },
 		versionOf: func(_ context.Context, program string) (string, error) {
 			data, err := os.ReadFile(program)
 			return string(data), err
@@ -194,7 +205,7 @@ func TestUpdateFromFileAndBack(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &res); err != nil || code != 0 {
 		t.Fatalf("exit code %d, %v\n%s\n%s", code, err, out, errOut)
 	}
-	if want := (updateResult{Updated: true, Previous: "v1.2.0", Installed: "v1.3.0", Program: program, Kept: update.Kept(program)}); res != want {
+	if want := (updateResult{Updated: true, Previous: "v1.2.0", Installed: "v1.3.0", Program: program, Kept: update.Kept(program)}); !reflect.DeepEqual(res, want) {
 		t.Errorf("result %+v, want %+v", res, want)
 	}
 	checkPrograms(t, program, "v1.3.0", "v1.2.0")
@@ -258,13 +269,11 @@ func TestUpdateRefused(t *testing.T) {
 		{"no console", "y\n", nil, func(_ *testing.T, u *updater, _, _ string) {
 			u.console = func(io.Reader) bool { return false }
 		}, 2, "needs a console"},
-		{"service", "y\n", nil, func(_ *testing.T, u *updater, program, _ string) {
-			u.services = func() ([]winsvc.Info, error) {
-				return []winsvc.Info{{Name: "other", Exe: program + "x"}, {Name: "flows", Exe: program}}, nil
-			}
+		{"service without administrator rights", "y\n", nil, func(_ *testing.T, u *updater, program, _ string) {
+			u.services = &fakeServices{list: []winsvc.Info{{Name: "flows", Exe: program}}, rightsErr: errors.New("access denied")}
 		}, 2, "the Windows service flows runs"},
 		{"services not readable", "y\n", nil, func(_ *testing.T, u *updater, _, _ string) {
-			u.services = func() ([]winsvc.Info, error) { return nil, errors.New("no access") }
+			u.services = &fakeServices{listErr: errors.New("no access")}
 		}, 2, "no access"},
 		{"run from the kept program", "y\n", nil, func(_ *testing.T, u *updater, program, _ string) {
 			u.program = func() (string, error) { return update.Kept(program), nil }
