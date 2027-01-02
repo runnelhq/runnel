@@ -12,6 +12,7 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Zertifikat der HTTP-Trigger:** Ging die Uhr des Rechners beim ersten Start vor, blieb das selbst erzeugte
   Zertifikat auch nach dem Stellen der Uhr in Gebrauch, obwohl es noch nicht galt. Jetzt wird es neu erzeugt.
 - **Plugins im Editor:** „Used by“ und die Anzahl je Typ zählen auch Schritte in zusammengesetzten Actions des Projekts.
+  Konnten in einem großen Projekt nicht alle Dateien durchsucht werden, steht das jetzt dabei.
 
 ## v1.2.0 – 2027-01-01
 

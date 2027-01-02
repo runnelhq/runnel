@@ -943,6 +943,7 @@ GET /api/v1/plugins
 | `types` | Typen aus `describe`, nur bei `trusted`, dazu unter `actions` die zusammengesetzten Actions aus dem Plugin-Ordner, mit `file` (Datei relativ zum Projektordner, seit S129d). Runnel startet dafür freigegebene Plugins mit Programm, deren Typen noch nicht zwischengespeichert sind; andere startet es nie |
 | `composite` | nur bei einem Plugin mit zusammengesetzten Actions, in jedem Zustand (auch ohne Freigabe), aus ihren Dateien gelesen (S129b): `types` der Schritte im Inhalt, davon `highlighted` die, die Programme oder Code ausführen oder mit Dateien arbeiten (`shell.*`, `core.script`, `file.*`, `archive.*`), `hosts` (feste Hosts der Adressen) `callerHosts` (ein Host kommt vom Aufrufer, aus `with:` oder einer Connection) und `files` (Zahl der gelesenen Bausteine, seit S129d); siehe [PLUGINS.md](PLUGINS.md#zusammengesetzte-actions) |
 | `uses` | Schritte und Connections mit Typen des Plugins, aus den Dateien des Projekts gelesen, ohne das Plugin zu starten |
+| `truncated` | `true`, wenn nicht alle Dateien des Projekts nach Verwendungen durchsucht wurden (zu viele oder zu große Dateien, nicht lesbarer Ordner); fehlt sonst |
 | `serviceApprovals` | es gibt Freigaben für den Windows-Dienst (Windows) |
 | `canTrust` | der Editor darf freigeben; `false`, wenn Runnel als Windows-Dienst läuft |
 

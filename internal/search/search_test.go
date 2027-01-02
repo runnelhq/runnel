@@ -26,7 +26,7 @@ func project() fstest.MapFS {
 	}
 }
 
-func paths(r Result) []string {
+func pathsOf(r Result) []string {
 	var out []string
 	for _, f := range r.Files {
 		out = append(out, fmt.Sprintf("%s:%d", f.Path, f.Matches))
@@ -40,7 +40,7 @@ func TestSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	// ${inbox} matches without case; hidden folders and binary files are left out.
-	if got, want := strings.Join(paths(r), " "), "pipelines/export.pipeline.yaml:1 workflows/import.workflow.yaml:3"; got != want {
+	if got, want := strings.Join(pathsOf(r), " "), "pipelines/export.pipeline.yaml:1 workflows/import.workflow.yaml:3"; got != want {
 		t.Errorf("files = %s, want %s", got, want)
 	}
 	if r.Matches != 4 || r.Truncated {
@@ -76,7 +76,7 @@ func TestSearchOptions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := strings.Join(paths(r), " "); got != c.want {
+			if got := strings.Join(pathsOf(r), " "); got != c.want {
 				t.Errorf("files = %s, want %s", got, c.want)
 			}
 		})
@@ -107,7 +107,7 @@ func TestSearchLimits(t *testing.T) {
 	lim.Matches, lim.Files = 100, 2
 	r, _ = Search(context.Background(), fsys, Options{Query: "a"}, lim)
 	if len(r.Files) != 2 || !r.Truncated {
-		t.Errorf("files limit: %+v", paths(r))
+		t.Errorf("files limit: %+v", pathsOf(r))
 	}
 	// The file over FileSize is skipped.
 	r, _ = Search(context.Background(), fsys, Options{Query: "a", Files: "big.txt"}, DefaultLimits)

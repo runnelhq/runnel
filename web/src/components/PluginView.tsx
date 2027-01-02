@@ -75,7 +75,7 @@ export function PluginView(props: {
         </Section>
         <Section title="Used by" count={files(p.uses).length ? `${files(p.uses).length} ${files(p.uses).length === 1 ? "file" : "files"}` : undefined}>
           {p.uses.length === 0 ? (
-            <p className="m-0 mb-2 text-xs text-muted-foreground">No file of the project uses the plugin yet.</p>
+            <p className="m-0 mb-2 text-xs text-muted-foreground">{p.truncated ? "No use found." : "No file of the project uses the plugin yet."}</p>
           ) : (
             <ul className="m-0 mb-2 list-none p-0 text-xs">
               {files(p.uses).map(([file, uses]) => (
@@ -86,6 +86,7 @@ export function PluginView(props: {
               ))}
             </ul>
           )}
+          {p.truncated && <p className="m-0 mb-2 text-2xs text-muted-foreground">Large projects: not all files were searched.</p>}
         </Section>
         <Section title="Program">
           <dl className="m-0 mb-2 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-xs">
@@ -417,7 +418,7 @@ function Types(props: { p: PluginInfo; onOpenFile: (path: string) => void }) {
               </td>
               <td className={td + " text-right whitespace-nowrap text-muted-foreground"}>
                 {uses.length === 0 ? (
-                  "not used"
+                  p.truncated ? "none found" : "not used"
                 ) : (
                   <TextButton className="text-xs" onClick={() => props.onOpenFile(uses[0].file)}>
                     {uses.length} {kind === "Connection type" ? (uses.length === 1 ? "connection" : "connections") : uses.length === 1 ? "step" : "steps"}

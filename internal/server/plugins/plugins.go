@@ -66,6 +66,8 @@ type Info struct {
 	// files in every state (S129b); absent without such actions.
 	Composite *composite.Usage `json:"composite,omitempty"`
 	Uses      []Use            `json:"uses"`
+	// Truncated is set when not all files of the project were searched for uses.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 // Approval is a stored approval; Current is false if the plugin changed since.
@@ -135,15 +137,16 @@ func CanTrust() bool {
 	return err == nil && !service
 }
 
-func (a *API) infoOf(r *http.Request, p *model.Plugin, store plugintrust.Store, uses []Use) Info {
+func (a *API) infoOf(r *http.Request, p *model.Plugin, store plugintrust.Store, uses projectUses) Info {
 	info := Info{Name: p.Name, Version: p.Version, Namespace: p.Namespace, Description: p.Description,
 		Folder: a.Proj.Relative(p.Dir), Executable: p.Executable, Args: p.Args, Uses: []Use{}}
 	info.Program, _ = p.ExecutableFor("")
+	info.Truncated = uses.truncated
 	info.Files, info.Bytes, _ = plugintrust.Size(p.Dir)
 	if u, ok, err := plugin.Uses(p, a.Registry); err == nil && ok {
 		info.Composite = &u
 	}
-	for _, u := range uses {
+	for _, u := range uses.list {
 		if strings.HasPrefix(u.File, info.Folder+"/") {
 			continue // its own composite actions are the plugin, no use of it
 		}
@@ -195,11 +198,18 @@ func approval(e *plugintrust.Entry, hash string) *Approval {
 	return &Approval{Version: e.Version, Hash: e.Hash, Trusted: e.Trusted, Current: e.Hash == hash}
 }
 
+// projectUses are the steps and connections of the project; truncated: not all files were
+// searched.
+type projectUses struct {
+	list      []Use
+	truncated bool
+}
+
 // pluginUses returns the steps and connections of the project by their types, read from
 // the files without starting any plugin.
-func (a *API) pluginUses() []Use {
+func (a *API) pluginUses() projectUses {
 	var uses []Use
-	_, _ = a.Proj.WalkYAML(func(p string, data []byte) {
+	truncated, err := a.Proj.WalkYAML(func(p string, data []byte) {
 		var doc struct {
 			Kind    string `yaml:"kind"`
 			Type    string `yaml:"type"`
@@ -228,7 +238,7 @@ func (a *API) pluginUses() []Use {
 			uses = append(uses, Use{File: p, Kind: "connection", ID: model.NameOf(p), Type: doc.Type})
 		}
 	})
-	return uses
+	return projectUses{list: uses, truncated: truncated || err != nil}
 }
 
 // trustRequest names the hash the user saw: the approval is only written if the plugin

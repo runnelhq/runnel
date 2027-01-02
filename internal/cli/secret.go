@@ -20,6 +20,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/vars"
 	"github.com/runnelhq/runnel/internal/winsvc"
@@ -329,15 +330,9 @@ func projectSecrets(dir string) ([]*secretRef, error) {
 	defer func() { _ = root.Close() }()
 	byRef := map[string]*secretRef{}
 	files := 0
-	err = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+	err = paths.WalkProject(root.FS(), func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
-		}
-		if path != "." && (strings.HasPrefix(d.Name(), ".") || d.Type()&fs.ModeSymlink != 0) {
-			if d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
 		}
 		ext := strings.ToLower(pathpkg.Ext(path))
 		if d.IsDir() || (ext != ".yaml" && ext != ".yml") {

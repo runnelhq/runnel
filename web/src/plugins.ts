@@ -61,6 +61,8 @@ export interface PluginInfo {
   /** Only for a plugin with composite actions, in every state. */
   composite?: CompositeUsage;
   uses: PluginUse[];
+  /** Not all files of the project were searched for uses. */
+  truncated?: boolean;
 }
 
 export interface PluginsInfo {
