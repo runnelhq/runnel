@@ -214,6 +214,32 @@ func (b *graphMailbox) list(ctx context.Context, q query) (listing, error) {
 	if err != nil {
 		return listing{}, b.fail(ctx, err)
 	}
+	query := url.Values{
+		"$select": {graphMailFields}, "$expand": {graphMailExpand},
+		"$filter": {graphFilter(q)}, "$orderby": {"receivedDateTime"}, "$top": {strconv.Itoa(graphPage)}, "$count": {"true"},
+	}
+	l := &graphLister{b: b, q: q, out: listing{known: map[string]bool{}}, seen: map[string]bool{},
+		narrowed: q.from != "" || q.subject != "" || q.attachments != "" || !q.since.IsZero() && q.since.Nanosecond() != 0}
+	err = graphPages(ctx, b, "mailFolders/"+url.PathEscape(folder)+"/messages", query, func(list []graphMessage, count *int) (bool, error) {
+		for _, m := range list {
+			if err := l.add(ctx, m); err != nil {
+				return false, err
+			}
+		}
+		if len(l.out.mails) == q.max && !l.narrowed && count != nil {
+			l.out.total = max(l.out.total, *count) // Graph counted them, no need to read the rest
+			return false, nil
+		}
+		return true, nil
+	})
+	if err != nil {
+		return listing{}, b.fail(ctx, err)
+	}
+	return l.out, nil
+}
+
+// graphFilter returns the filter for Graph by day and read.
+func graphFilter(q query) string {
 	// Graph sorts only by a field that also comes first in the filter.
 	since := time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC)
 	if q.since.After(since) {
@@ -226,58 +252,54 @@ func (b *graphMailbox) list(ctx context.Context, q query) (listing, error) {
 	case "read":
 		filter += " and isRead eq true"
 	}
-	query := url.Values{
-		"$select": {graphMailFields}, "$expand": {graphMailExpand},
-		"$filter": {filter}, "$orderby": {"receivedDateTime"}, "$top": {strconv.Itoa(graphPage)}, "$count": {"true"},
+	return filter
+}
+
+// graphLister collects the mails of the pages that match the query.
+type graphLister struct {
+	b    *graphMailbox
+	q    query
+	out  listing
+	seen map[string]bool // ids of the mails looked at
+	// narrowed: the query has filters that Graph does not check, so each mail is read.
+	narrowed bool
+}
+
+// add looks at a mail and adds it to the listing if it matches and there is room.
+func (l *graphLister) add(ctx context.Context, m graphMessage) error {
+	if l.seen[m.ID] || m.ID == "" { // mails that arrive or go in between shift the pages
+		return nil
 	}
-	out := listing{known: map[string]bool{}}
-	seen := map[string]bool{}
-	narrowed := q.from != "" || q.subject != "" || q.attachments != "" || !q.since.IsZero() && q.since.Nanosecond() != 0
-	err = graphPages(ctx, b, "mailFolders/"+url.PathEscape(folder)+"/messages", query, func(list []graphMessage, count *int) (bool, error) {
-		for _, m := range list {
-			if seen[m.ID] || m.ID == "" { // mails that arrive or go in between shift the pages
-				continue
-			}
-			if seen[m.ID] = true; len(seen) > maxChecked {
-				return false, tooManyMails(len(seen))
-			}
-			known := q.known[graphRefPrefix+m.ID]
-			if !known && !narrowed && len(out.mails) == q.max {
-				out.total++
-				continue
-			}
-			info, cut, links, err := b.info(ctx, m)
-			if err != nil {
-				return false, err
-			}
-			if !q.match(info) {
-				continue
-			}
-			if known {
-				out.known[info.id] = true
-				continue
-			}
-			if out.total++; len(out.mails) == q.max {
-				continue
-			}
-			out.mails = append(out.mails, info)
-			if cut {
-				out.cut++
-			}
-			if links {
-				out.links++
-			}
-		}
-		if len(out.mails) == q.max && !narrowed && count != nil {
-			out.total = max(out.total, *count) // Graph counted them, no need to read the rest
-			return false, nil
-		}
-		return true, nil
-	})
+	if l.seen[m.ID] = true; len(l.seen) > maxChecked {
+		return tooManyMails(len(l.seen))
+	}
+	known := l.q.known[graphRefPrefix+m.ID]
+	if !known && !l.narrowed && len(l.out.mails) == l.q.max {
+		l.out.total++
+		return nil
+	}
+	info, cut, links, err := l.b.info(ctx, m)
 	if err != nil {
-		return listing{}, b.fail(ctx, err)
+		return err
 	}
-	return out, nil
+	if !l.q.match(info) {
+		return nil
+	}
+	if known {
+		l.out.known[info.id] = true
+		return nil
+	}
+	if l.out.total++; len(l.out.mails) == l.q.max {
+		return nil
+	}
+	l.out.mails = append(l.out.mails, info)
+	if cut {
+		l.out.cut++
+	}
+	if links {
+		l.out.links++
+	}
+	return nil
 }
 
 // match reports whether a mail matches the filters; include is up to the server.
