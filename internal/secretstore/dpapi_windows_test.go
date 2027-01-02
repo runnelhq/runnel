@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -63,5 +64,69 @@ func TestDPAPI(t *testing.T) {
 		if _, _, err := s.Get(project, "pw"); err == nil {
 			t.Error("damaged key file accepted")
 		}
+	}
+}
+
+// Key files that are no key: none is replaced by a new key, which would make the values
+// unreadable for good.
+func TestDPAPIBadKeyFile(t *testing.T) {
+	t.Setenv(MasterKeyEnv, "")
+	short, err := protect([]byte("short"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string][]byte{"empty": {}, "not from DPAPI": []byte("damaged"), "not 32 bytes": short} {
+		t.Run(name, func(t *testing.T) {
+			s := &Store{Dir: t.TempDir()}
+			path := filepath.Join(s.Dir, keyFile)
+			if err := os.WriteFile(path, content, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Set(t.TempDir(), "pw", "x", now); err == nil || !strings.Contains(err.Error(), "cannot decrypt the key of the local secret store") {
+				t.Errorf("set: %v", err)
+			}
+			if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, content) {
+				t.Errorf("key file changed: %v", err)
+			}
+		})
+	}
+	// A folder in its place cannot be read.
+	s := &Store{Dir: t.TempDir()}
+	if err := os.Mkdir(filepath.Join(s.Dir, keyFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Set(t.TempDir(), "pw", "x", now); err == nil || !strings.Contains(err.Error(), "cannot read the key") {
+		t.Errorf("folder: %v", err)
+	}
+}
+
+// Where the folder of the store cannot be made, no key and no value is stored.
+func TestDPAPICannotStoreKey(t *testing.T) {
+	t.Setenv(MasterKeyEnv, "")
+	s := &Store{Dir: filepath.Join(t.TempDir(), "file")}
+	if err := os.WriteFile(s.Dir, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Set(t.TempDir(), "pw", "x", now); err == nil {
+		t.Error("no error")
+	}
+}
+
+// Secrets without the key file: reading one makes no new key.
+func TestDPAPIKeyLost(t *testing.T) {
+	t.Setenv(MasterKeyEnv, "")
+	s, project := &Store{Dir: filepath.Join(t.TempDir(), "secrets")}, t.TempDir()
+	if err := s.Set(project, "pw", "x", now); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(s.Dir, keyFile)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Get(project, "pw"); err == nil || !strings.Contains(err.Error(), "cannot read the key") {
+		t.Errorf("get: %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("key made by reading: %v", err)
 	}
 }

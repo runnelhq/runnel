@@ -204,3 +204,136 @@ func TestNoDPAPI(t *testing.T) {
 		t.Error("unprotect")
 	}
 }
+
+// A file the account may not read is an error, not an empty store.
+func TestFileUnreadable(t *testing.T) {
+	s, project := newStore(t)
+	if err := s.Set(project, "pw", "x", now); err != nil {
+		t.Fatal(err)
+	}
+	key, err := projectKey(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(s.path(key), 0); err != nil {
+		t.Fatal(err)
+	}
+	if fh, err := os.Open(s.path(key)); err == nil {
+		_ = fh.Close()
+		t.Skip("permissions do not keep this account from reading (root, Windows)")
+	}
+	checkAllFail(t, s, project, "permission denied")
+}
+
+// The file of another project, e.g. copied by hand, is refused and stays as it is.
+func TestFileOfOtherProject(t *testing.T) {
+	s, project := newStore(t)
+	if err := s.Set(project, "pw", "x", now); err != nil {
+		t.Fatal(err)
+	}
+	other := t.TempDir()
+	from, err := projectKey(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	to, err := projectKey(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(s.path(from))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.path(to), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	checkAllFail(t, s, other, "belongs to the project")
+	if again, _ := os.ReadFile(s.path(to)); string(again) != string(data) {
+		t.Error("file changed")
+	}
+}
+
+// Copying stops at the first secret that fails and returns what was copied before; the
+// error names the secret, never its value.
+func TestCopyFails(t *testing.T) {
+	user, project := newStore(t)
+	service := &Store{Dir: filepath.Join(t.TempDir(), "service")}
+	for _, name := range []string{"a", "b", "c"} {
+		if err := user.Set(project, name, "value of "+name, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key, err := projectKey(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The value of b is damaged.
+	f, err := user.read(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Secrets["b"].Value[0] ^= 1
+	writeFile(t, user.path(key), f)
+	res, err := Copy(user, service, project, nil, false, now)
+	if err == nil || !strings.HasPrefix(err.Error(), "secret b: ") || strings.Contains(err.Error(), "value of") {
+		t.Errorf("damaged value: %v", err)
+	}
+	if !equalResults(res, []CopyResult{{"a", Copied}}) {
+		t.Errorf("results %v", res)
+	}
+	if ok, err := service.Has(project, "c"); ok || err != nil {
+		t.Errorf("went on after the error: %v %v", ok, err)
+	}
+
+	// The store to copy to cannot be written.
+	blocked := &Store{Dir: filepath.Join(t.TempDir(), "file")}
+	if err := os.WriteFile(blocked.Dir, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, overwrite := range []bool{false, true} {
+		res, err := Copy(user, blocked, project, []string{"a"}, overwrite, now)
+		if err == nil || !strings.HasPrefix(err.Error(), "secret a: ") || len(res) != 0 {
+			t.Errorf("overwrite %v: %v, %v", overwrite, res, err)
+		}
+	}
+
+	// The store to copy from is damaged as a whole.
+	if err := os.WriteFile(user.path(key), []byte("not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := Copy(user, service, project, nil, false, now); err == nil || res != nil {
+		t.Errorf("damaged store: %v, %v", res, err)
+	}
+}
+
+// The file of the key is made under its lock: without the lock no key is made, and one
+// that cannot be stored is not returned (values encrypted with it would be lost).
+func TestCreateOnceFails(t *testing.T) {
+	made := 0
+	create := func() ([]byte, error) { made++; return []byte("key"), nil }
+	dir := t.TempDir()
+	path := filepath.Join(dir, "locked", keyFile)
+	if err := os.MkdirAll(path+".lock", 0o700); err != nil { // a folder as lock file
+		t.Fatal(err)
+	}
+	if data, err := createOnce(path, create); err == nil || data != nil || made != 0 {
+		t.Errorf("without lock: %q, %v, made %d", data, err, made)
+	}
+	// The file is a folder: not taken for a missing key.
+	path = filepath.Join(dir, "folder", keyFile)
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := createOnce(path, create); err == nil || len(data) != 0 || made != 0 {
+		t.Errorf("folder: %q, %v, made %d", data, err, made)
+	}
+	// Something takes the place of the file while the key is made.
+	path = filepath.Join(dir, "late", keyFile)
+	data, err := createOnce(path, func() ([]byte, error) { return []byte("key"), os.MkdirAll(filepath.Join(path, "x"), 0o700) })
+	if err == nil || data != nil {
+		t.Errorf("not stored: %q, %v", data, err)
+	}
+	if tmp, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".*")); len(tmp) != 0 {
+		t.Errorf("temporary files %v", tmp)
+	}
+}

@@ -268,3 +268,17 @@ func TestMySQLParallelUpsert(t *testing.T) {
 		}
 	})
 }
+
+// An upsert into a table or with a key that does not exist ends before the first row, with
+// the name of the table.
+func TestMySQLUpsertMissing(t *testing.T) {
+	onMySQL(t, func(t *testing.T, conn connection.Resolved, db *sql.DB, _ func(string, map[string]string)) {
+		createMySQL(t, db, "runnel_test", "id INT PRIMARY KEY")
+		for table, want := range map[string]string{"runnel_missing": "runnel_missing: ", "runnel_test": "runnel_test: "} {
+			target := sqldb.Target{DB: db, Dialect: sqldb.DialectOf(conn.Type), Table: table, Keys: []string{"id", "nothing"}, Timeout: time.Minute}
+			if err := target.Prepare(context.Background()); err == nil || !strings.HasPrefix(err.Error(), want) {
+				t.Errorf("%s: %v", table, err)
+			}
+		}
+	})
+}
