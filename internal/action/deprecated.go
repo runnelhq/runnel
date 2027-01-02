@@ -114,51 +114,21 @@ func renameField(m map[string]any, steps []string, d Deprecated) (out map[string
 		return m, false, nil
 	}
 	if len(steps) == 1 {
-		if _, both := m[d.RenamedTo]; both {
-			return nil, false, fmt.Errorf("fields %q and %q cannot be used together; %s is deprecated, use %s",
-				key, d.RenamedTo, key, d.RenamedTo)
-		}
-		if d.Convert != nil && !hasVariables(v) {
-			if v, err = d.Convert(v); err != nil {
-				return nil, false, fmt.Errorf("field %q: %w", key, err)
-			}
-		}
-		out = maps.Clone(m)
-		delete(out, key)
-		out[d.RenamedTo] = v
-		return out, true, nil
+		return renameKey(m, key, d)
 	}
 	var next any
 	switch v := v.(type) {
 	case map[string]any:
-		if list {
-			return m, false, nil
-		}
-		if next, changed, err = renameField(v, steps[1:], d); err != nil {
-			return nil, false, err
+		if !list {
+			next, changed, err = renameField(v, steps[1:], d)
 		}
 	case []any:
-		if !list {
-			return m, false, nil
+		if list {
+			next, changed, err = renameItems(v, key, steps[1:], d)
 		}
-		var items []any
-		for i, item := range v {
-			im, isMap := item.(map[string]any)
-			if !isMap {
-				continue
-			}
-			n, c, err := renameField(im, steps[1:], d)
-			if err != nil {
-				return nil, false, fmt.Errorf("%s[%d]: %w", key, i, err)
-			}
-			if c {
-				if items == nil {
-					items = slices.Clone(v)
-				}
-				items[i], changed = n, true
-			}
-		}
-		next = items
+	}
+	if err != nil {
+		return nil, false, err
 	}
 	if !changed {
 		return m, false, nil
@@ -166,6 +136,46 @@ func renameField(m map[string]any, steps []string, d Deprecated) (out map[string
 	out = maps.Clone(m)
 	out[key] = next
 	return out, true, nil
+}
+
+// renameKey returns a copy of m with the value of key, converted if needed, under the new
+// name of d.
+func renameKey(m map[string]any, key string, d Deprecated) (out map[string]any, changed bool, err error) {
+	if _, both := m[d.RenamedTo]; both {
+		return nil, false, fmt.Errorf("fields %q and %q cannot be used together; %s is deprecated, use %s",
+			key, d.RenamedTo, key, d.RenamedTo)
+	}
+	v := m[key]
+	if d.Convert != nil && !hasVariables(v) {
+		if v, err = d.Convert(v); err != nil {
+			return nil, false, fmt.Errorf("field %q: %w", key, err)
+		}
+	}
+	out = maps.Clone(m)
+	delete(out, key)
+	out[d.RenamedTo] = v
+	return out, true, nil
+}
+
+// renameItems is renameField for the mappings in the list items of the field key.
+func renameItems(items []any, key string, steps []string, d Deprecated) (out []any, changed bool, err error) {
+	for i, item := range items {
+		m, isMap := item.(map[string]any)
+		if !isMap {
+			continue
+		}
+		n, c, err := renameField(m, steps, d)
+		if err != nil {
+			return nil, false, fmt.Errorf("%s[%d]: %w", key, i, err)
+		}
+		if c {
+			if out == nil {
+				out = slices.Clone(items)
+			}
+			out[i], changed = n, true
+		}
+	}
+	return out, changed, nil
 }
 
 // walkField calls fn for each mapping that may hold the last key of steps, with its path.

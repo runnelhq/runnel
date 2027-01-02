@@ -54,43 +54,43 @@ func connectionResolver(p *model.Project, env *model.Environment, local model.Lo
 			if types.SecretField(c.Type, field) {
 				expand = scope.ExpandSecret
 			}
-			one := func(key, text string) (string, error) {
-				x, err := expand(text)
-				if err != nil {
-					return "", fmt.Errorf("connection %s: %s: %w", name, key, err)
-				}
-				maskEnv(mask, text)
-				return x, nil
+			x, err := resolveField(field, v, expand, mask)
+			if err != nil {
+				return connection.Resolved{}, fmt.Errorf("connection %s: %w", name, err)
 			}
-			switch v := v.(type) {
-			case string:
-				x, err := one(field, v)
-				if err != nil {
-					return connection.Resolved{}, err
-				}
-				with[field] = x
-			case map[string]any:
-				// Mappings of texts, e.g. the headers of an http connection.
-				m := make(map[string]any, len(v))
-				for k, item := range v {
-					text, ok := item.(string)
-					if !ok {
-						m[k] = item
-						continue
-					}
-					x, err := one(field+"."+k, text)
-					if err != nil {
-						return connection.Resolved{}, err
-					}
-					m[k] = x
-				}
-				with[field] = m
-			default:
-				with[field] = v
-			}
+			with[field] = x
 		}
 		return connection.Resolved{Name: name, Type: c.Type, With: with}, nil
 	}
+}
+
+// resolveField returns the value of a field of a connection with its variables expanded: a
+// text, or the texts of a mapping, e.g. the headers of an http connection.
+func resolveField(field string, v any, expand func(string) (string, error), mask *vars.Mask) (any, error) {
+	switch v := v.(type) {
+	case string:
+		x, err := expand(v)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", field, err)
+		}
+		maskEnv(mask, v)
+		return x, nil
+	case map[string]any:
+		m := make(map[string]any, len(v))
+		for k, item := range v {
+			if _, ok := item.(string); !ok {
+				m[k] = item
+				continue
+			}
+			x, err := resolveField(field+"."+k, item, expand, mask)
+			if err != nil {
+				return nil, err
+			}
+			m[k] = x
+		}
+		return m, nil
+	}
+	return v, nil
 }
 
 // ResolveConnection resolves one connection of a project for an environment ("" for
