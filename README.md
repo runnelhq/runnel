@@ -271,7 +271,8 @@ Fertige Builds gibt es unter [Releases](https://github.com/runnelhq/runnel/relea
 | `runnel_<version>_<os>_amd64.cdx.json` | SBOM (Software-Stückliste) im Format CycloneDX 1.6 |
 | `runnel-catalog.json` | Referenz der Bausteine dieser Version: `runnel catalog --json` (Actions, Transforms, Connection-Typen) |
 | `runnel-expressions.json` | Referenz der Ausdrücke dieser Version: `runnel catalog --expressions --json` |
-| `SHA256SUMS` | Prüfsummen aller Dateien |
+| `runnel_<version>.sigstore.json` | signierte Herkunftsbestätigung beider Archive (ab 1.3), siehe [Herkunft prüfen](#herkunft-prüfen) |
+| `SHA256SUMS` | Prüfsummen aller Dateien außer der Herkunftsbestätigung |
 
 ### Release erstellen
 
@@ -303,6 +304,19 @@ Prüfen mit der [GitHub CLI](https://cli.github.com/):
 
 ```bash
 gh attestation verify runnel_1.0.0_windows_amd64.zip --repo runnelhq/runnel
+```
+
+Ab 1.3 liegt die Herkunftsbestätigung auch als Datei im Release. So lässt sich ein Archiv auf einem Rechner ohne
+Internet prüfen. Auf einem Rechner mit Internet dafür einmal die öffentlichen Schlüssel holen:
+
+```powershell
+gh attestation trusted-root | Out-File trusted_root.jsonl -Encoding ascii
+```
+
+Diese Datei, das Archiv und die Herkunftsbestätigung mitnehmen und dort prüfen:
+
+```bash
+gh attestation verify runnel_1.3.0_windows_amd64.zip --repo runnelhq/runnel --bundle runnel_1.3.0.sigstore.json --custom-trusted-root trusted_root.jsonl
 ```
 
 ### Aktualisieren
