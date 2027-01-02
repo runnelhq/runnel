@@ -12,6 +12,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Neue Version suchen:** `runnel update --check` nennt die installierte und die neueste veröffentlichte Version, mit
   `--prerelease` auch Vorabversionen und mit `--json` als JSON. Exit-Code 4 heißt, dass es eine neuere gibt. Runnel sucht
   nie von selbst und installiert noch nichts.
+- **Herkunft ohne Internet prüfen:** Jedes Release enthält die signierte Herkunftsbestätigung der Archive als Datei
+  `runnel_<version>.sigstore.json`. Wie man damit prüft, steht in der README unter „Herkunft prüfen“.
 
 ### Behoben
 

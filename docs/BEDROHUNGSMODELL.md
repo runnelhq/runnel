@@ -323,7 +323,8 @@ Ausgaben von Runnel (Annahme 1).
 
 - Abhängigkeiten fest gepinnt, Lizenz MIT-kompatibel ([ADR 0004](adr/0004-lizenz-mit.md)); `govulncheck` in jeder CI
   und wöchentlich; Dependabot mit Wartezeit von 7 Tagen.
-- Releases mit Herkunftsnachweis und SBOM (Sigstore-Attestierungen). Die `runnel.exe` ist noch nicht per Authenticode
+- Releases mit Herkunftsnachweis und SBOM (Sigstore-Attestierungen); der Herkunftsnachweis liegt seit S171 auch als Datei
+  im Release und lässt sich ohne GitHub-API prüfen. Die `runnel.exe` ist noch nicht per Authenticode
   signiert (TESTPLAN K9, nach 1.0).
 - Annahmen über das Innere von expr-lang sind gebündelt und durch `TestExprLangAssumptions` gesichert.
 
