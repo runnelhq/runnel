@@ -86,8 +86,8 @@ func runMain(t testing.TB, dir string) workflow.Result {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := Prepare(Spec{Name: "workflows/main.workflow.yaml", File: file, Data: data, ProjectDir: dir,
-		Registry: actions.Builtin(), Transforms: transforms.Builtin()})
+	p, err := Prepare(Spec{Start: Start{Name: "workflows/main.workflow.yaml", File: file, Data: data, ProjectDir: dir,
+		Actions: actions.Builtin(), Transforms: transforms.Builtin()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestOneWalkPerRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	before = model.ProjectScans()
-	p, err := Pipeline(PipelineSpec{Name: "pipelines/outer.pipeline.yaml", Data: data, ProjectDir: dir, Registry: transforms.Builtin(), Actions: actions.Builtin()})
+	p, err := Pipeline(PipelineSpec{Start: Start{Name: "pipelines/outer.pipeline.yaml", Data: data, ProjectDir: dir, Transforms: transforms.Builtin(), Actions: actions.Builtin()}})
 	if err != nil {
 		t.Fatal(err)
 	}

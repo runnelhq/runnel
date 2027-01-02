@@ -74,8 +74,8 @@ func prepareLoginWith(t *testing.T, project, wf string, local model.LocalSecrets
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "project.yaml"), project)
 	rec := &recorder{}
-	p, err := Prepare(Spec{Name: "workflows/login.workflow.yaml", Data: []byte(wf), ProjectDir: dir,
-		Params: map[string]string{"USER": "ada"}, Registry: secretRegistry(), Observer: rec.observe, Secrets: local})
+	p, err := Prepare(Spec{Start: Start{Name: "workflows/login.workflow.yaml", Data: []byte(wf), ProjectDir: dir, Params: map[string]string{"USER": "ada"}, Actions: secretRegistry(), Secrets: local},
+		Observer: rec.observe})
 	return p, rec, err
 }
 
@@ -153,8 +153,8 @@ func TestRunMasksLocalSecret(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := &recorder{}
-	p, err := Prepare(Spec{Name: "workflows/login.workflow.yaml", Data: []byte(strings.Replace(loginWorkflow, "${secret:", "${secret:local/", 1)), ProjectDir: dir,
-		Params: map[string]string{"USER": "ada"}, Registry: secretRegistry(), Observer: rec.observe, Secrets: secretstore.Fixed(store)})
+	p, err := Prepare(Spec{Start: Start{Name: "workflows/login.workflow.yaml", Data: []byte(strings.Replace(loginWorkflow, "${secret:", "${secret:local/", 1)), ProjectDir: dir, Params: map[string]string{"USER": "ada"}, Actions: secretRegistry(), Secrets: secretstore.Fixed(store)},
+		Observer: rec.observe})
 	if err != nil {
 		t.Fatal(err)
 	}

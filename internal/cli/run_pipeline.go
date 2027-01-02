@@ -3,13 +3,10 @@ package cli
 import (
 	"fmt"
 	"io"
-	"path/filepath"
 
-	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/runs/prepare"
-	"github.com/runnelhq/runnel/internal/transforms"
 )
 
 // preparePipelineRun prepares a pipeline file (roadmap S13b) like prepareRun a workflow.
@@ -25,20 +22,8 @@ func preparePipelineRun(out, errOut io.Writer, file string, opts runOptions) (*c
 	var logger *pipelineLogger
 	m := runs.NewManager()
 	path := runPath(file, projectDir)
-	pend, p, err := m.PreparePipelineRun(path, prepare.PipelineSpec{
-		Name:       filepath.ToSlash(file),
-		Data:       data,
-		ProjectDir: projectDir,
-		Env:        opts.env,
-		Params:     params,
-		Registry:   transforms.Builtin(),
-		Actions:    actions.Builtin(),
-		Trigger:    runTriggerCLI,
-		Observer:   func(e pipeline.Event) { logger.event(e) },
-		NoOnError:  opts.noOnError,
-		Secrets:    userSecrets(),
-		State:      opts.state(projectDir),
-	})
+	pend, p, err := m.PreparePipelineRun(path, prepare.PipelineSpec{Start: runStart(file, data, projectDir, params, opts),
+		Observer: func(e pipeline.Event) { logger.event(e) }})
 	printDiags(errOut, p.Warnings)
 	if err != nil {
 		return notStarted(out, errOut, file, projectDir, path, data, opts, err)

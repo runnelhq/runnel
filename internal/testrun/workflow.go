@@ -60,15 +60,15 @@ func runWorkflow(ctx context.Context, t *model.Test, opts Options) Result {
 	p := &workflowPlan{test: t, reach: &reacher{blocks: blocks, transforms: opts.Registry, done: map[string]bool{}}}
 	rec := &pathRecorder{status: map[string]workflow.Status{}}
 	prep, err := prepare.Prepare(prepare.Spec{
-		Name: filepath.ToSlash(file), Data: src, ProjectDir: opts.ProjectDir, Env: cmp.Or(opts.Env, t.Environment),
-		Params: params(t.Params), Registry: opts.Actions, Transforms: opts.Registry, Secrets: opts.Secrets, NoOnError: true,
+		Start: prepare.Start{Name: filepath.ToSlash(file), File: file, Data: src, ProjectDir: opts.ProjectDir, Env: cmp.Or(opts.Env, t.Environment),
+			Params: params(t.Params), Actions: opts.Actions, Transforms: opts.Registry, Secrets: opts.Secrets, NoOnError: true, State: state.Config{Empty: true}},
 		Observer: func(e workflow.Event) {
 			rec.event(e)
 			if opts.WorkflowObserver != nil {
 				opts.WorkflowObserver(e)
 			}
 		},
-		Rewrite: p.rewrite, State: state.Config{Empty: true},
+		Rewrite: p.rewrite,
 	})
 	if err != nil {
 		return Result{Status: Error, Err: err}

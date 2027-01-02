@@ -56,8 +56,8 @@ func prepareWith(t *testing.T, dir string) (*PreparedPipeline, *pipelineLog, err
 		t.Fatal(err)
 	}
 	log := &pipelineLog{}
-	p, err := Pipeline(PipelineSpec{Name: "pipelines/main.pipeline.yaml", File: file, Data: data, ProjectDir: dir,
-		Registry: transforms.Builtin(), Actions: actions.Builtin(), Observer: log.observe})
+	p, err := Pipeline(PipelineSpec{Start: Start{Name: "pipelines/main.pipeline.yaml", File: file, Data: data, ProjectDir: dir,
+		Transforms: transforms.Builtin(), Actions: actions.Builtin()}, Observer: log.observe})
 	return p, log, err
 }
 
@@ -168,8 +168,8 @@ func BenchmarkWorkflowExecutor(b *testing.B) {
 			file := filepath.Join(dir, "pipelines", "main.pipeline.yaml")
 			b.ReportAllocs()
 			for range b.N {
-				p, err := Pipeline(PipelineSpec{Name: "pipelines/main.pipeline.yaml", File: file, Data: []byte(main), ProjectDir: dir,
-					Registry: transforms.Builtin(), Actions: actions.Builtin()})
+				p, err := Pipeline(PipelineSpec{Start: Start{Name: "pipelines/main.pipeline.yaml", File: file, Data: []byte(main), ProjectDir: dir,
+					Transforms: transforms.Builtin(), Actions: actions.Builtin()}})
 				if err != nil {
 					b.Fatal(err)
 				}

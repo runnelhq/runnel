@@ -44,8 +44,8 @@ func runState(t *testing.T, dir string, cfg state.Config, params map[string]stri
 		t.Fatal(err)
 	}
 	rec := &recorder{}
-	p, err := Prepare(Spec{Name: "workflows/parent.workflow.yaml", File: file, Data: data, ProjectDir: dir, Params: params, State: cfg,
-		Registry: actions.Builtin(), Transforms: transforms.Builtin(), Observer: rec.observe})
+	p, err := Prepare(Spec{Start: Start{Name: "workflows/parent.workflow.yaml", File: file, Data: data, ProjectDir: dir, Params: params, State: cfg,
+		Actions: actions.Builtin(), Transforms: transforms.Builtin()}, Observer: rec.observe})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,12 +101,12 @@ func TestStateCancelled(t *testing.T) {
 	data := []byte(wf)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	p, err := Prepare(Spec{Name: "workflows/parent.workflow.yaml", Data: data, ProjectDir: dir, Params: map[string]string{"FAIL": "true"}, State: cfg,
-		Registry: actions.Builtin(), Transforms: transforms.Builtin(), Observer: func(e workflow.Event) {
-			if e.Kind == workflow.ActionStarted && e.ActionID == "stop" {
-				cancel()
-			}
-		}})
+	p, err := Prepare(Spec{Start: Start{Name: "workflows/parent.workflow.yaml", Data: data, ProjectDir: dir, Params: map[string]string{"FAIL": "true"}, State: cfg,
+		Actions: actions.Builtin(), Transforms: transforms.Builtin()}, Observer: func(e workflow.Event) {
+		if e.Kind == workflow.ActionStarted && e.ActionID == "stop" {
+			cancel()
+		}
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,19 +134,19 @@ func TestStateNotSaved(t *testing.T) {
 	// Another run stores the key while this one runs: it fails and names that run.
 	cfg := state.Config{Dir: t.TempDir()}
 	var last workflow.Event
-	p, err := Prepare(Spec{Name: "parent", Data: []byte(markWorkflow), ProjectDir: dir, State: cfg,
-		Registry: actions.Builtin(), Transforms: transforms.Builtin(), Observer: func(e workflow.Event) {
-			last = e
-			if e.Kind == workflow.ActionFinished && e.ActionID == "set" {
-				other := state.New(cfg, state.Run{ID: "OTHER"})
-				if err := other.Set(context.Background(), "n", 2); err != nil {
-					t.Error(err)
-				}
-				if err := other.Finish(context.Background(), func(slog.Level, string) {}); err != nil {
-					t.Error(err)
-				}
+	p, err := Prepare(Spec{Start: Start{Name: "parent", Data: []byte(markWorkflow), ProjectDir: dir, State: cfg,
+		Actions: actions.Builtin(), Transforms: transforms.Builtin()}, Observer: func(e workflow.Event) {
+		last = e
+		if e.Kind == workflow.ActionFinished && e.ActionID == "set" {
+			other := state.New(cfg, state.Run{ID: "OTHER"})
+			if err := other.Set(context.Background(), "n", 2); err != nil {
+				t.Error(err)
 			}
-		}})
+			if err := other.Finish(context.Background(), func(slog.Level, string) {}); err != nil {
+				t.Error(err)
+			}
+		}
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,8 +233,8 @@ links:
 		}
 	}
 	cfg := state.Config{Dir: t.TempDir()}
-	p, err := Pipeline(PipelineSpec{Name: "pipelines/main.pipeline.yaml", Data: []byte(pl), ProjectDir: dir, State: cfg,
-		Registry: transforms.Builtin(), Actions: actions.Builtin()})
+	p, err := Pipeline(PipelineSpec{Start: Start{Name: "pipelines/main.pipeline.yaml", Data: []byte(pl), ProjectDir: dir, State: cfg,
+		Transforms: transforms.Builtin(), Actions: actions.Builtin()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ links:
 	}
 	data := []byte(wf)
 	cfg := state.Config{Dir: t.TempDir()}
-	if p, err := Prepare(Spec{Name: "parent", Data: data, ProjectDir: dir, State: cfg, Registry: actions.Builtin(), Transforms: transforms.Builtin()}); err == nil {
+	if p, err := Prepare(Spec{Start: Start{Name: "parent", Data: data, ProjectDir: dir, State: cfg, Actions: actions.Builtin(), Transforms: transforms.Builtin()}}); err == nil {
 		if res := p.Runner.Run(t.Context()); res.Err == nil || strings.Contains(res.Err.Error(), "Pa55word!") {
 			t.Errorf("a secret was accepted or shown: %v", res.Err)
 		}
@@ -276,7 +276,7 @@ links:
 		t.Errorf("stored %v", got)
 	}
 
-	p, err := Prepare(Spec{Name: "parent", Data: []byte(markWorkflow), State: cfg, Registry: actions.Builtin(), Transforms: transforms.Builtin()})
+	p, err := Prepare(Spec{Start: Start{Name: "parent", Data: []byte(markWorkflow), State: cfg, Actions: actions.Builtin(), Transforms: transforms.Builtin()}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -91,7 +91,7 @@ func trustDemo(t testing.TB, dir string) {
 func prepareDemo(dir string, observe ...func(workflow.Event)) (*Prepared, error) {
 	file := filepath.Join(dir, "workflows", "plugin.workflow.yaml")
 	data, _ := os.ReadFile(file)
-	spec := Spec{Name: "workflows/plugin.workflow.yaml", File: file, Data: data, ProjectDir: dir, Registry: actions.Builtin()}
+	spec := Spec{Start: Start{Name: "workflows/plugin.workflow.yaml", File: file, Data: data, ProjectDir: dir, Actions: actions.Builtin()}}
 	if len(observe) > 0 {
 		spec.Observer = observe[0]
 	}

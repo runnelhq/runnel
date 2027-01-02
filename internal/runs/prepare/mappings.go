@@ -18,29 +18,18 @@ import (
 // transform. Its log goes to the log of the transform, prefixed with
 // "<pipeline>/<transform>: ", like a pipeline called by a workflow.
 
-// pipelineFile returns the pipeline file of spec on disk, to find mappings calling it.
-func (spec PipelineSpec) pipelineFile() string {
-	switch {
-	case spec.File != "":
-		return spec.File
-	case spec.ProjectDir != "" && !filepath.IsAbs(spec.Name):
-		return filepath.Join(spec.ProjectDir, filepath.FromSlash(spec.Name))
-	}
-	return spec.Name
-}
-
 // callers is the chain of calls for the pipelines and workflows the run of spec calls,
 // itself last.
 func (spec PipelineSpec) callers() []check.Caller {
 	if spec.chain == nil {
-		return check.CallerOf(spec.pipelineFile())
+		return check.CallerOf(spec.file())
 	}
 	return spec.chain
 }
 
 // mappings returns what prepares the pipelines of the mappings of the run of spec.
-func (spec PipelineSpec) mappings(envName string) transform.Mappings {
-	file := spec.pipelineFile()
+func (spec PipelineSpec) mappings() transform.Mappings {
+	file := spec.file()
 	chain := spec.callers()
 	return func(call transform.MappingCall) (transform.Mapping, error) {
 		if spec.blocks == nil {
@@ -49,18 +38,17 @@ func (spec PipelineSpec) mappings(envName string) transform.Mappings {
 		}
 		if call.Check {
 			// Only the schema, e.g. for the executor, which prepares a run per record.
-			return check.Mappings(spec.blocks, spec.Registry, chain)(call)
+			return check.Mappings(spec.blocks, spec.Transforms, chain)(call)
 		}
 		t, err := check.FindMapping(spec.blocks, chain, call)
 		if err != nil {
 			return nil, err
 		}
 		m := &mapping{}
-		p, err := Pipeline(PipelineSpec{
-			Name: t.Path, File: filepath.FromSlash(t.File), Data: t.Data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
-			Registry: spec.Registry, Actions: spec.Actions, Observer: m.observe(forwardPipeline(m.log)), Secrets: spec.Secrets, TriggerData: spec.TriggerData,
-			blocks: spec.blocks, chain: t.Chain, callerSchema: &call.In, state: spec.state,
-		})
+		child := PipelineSpec{Start: spec.called(t.Path, filepath.FromSlash(t.File), t.Data, call.Params),
+			Observer: m.observe(forwardPipeline(m.log)), callerSchema: &call.In}
+		child.chain = t.Chain
+		p, err := Pipeline(child)
 		if err != nil {
 			return nil, check.MappingError(t.Name, err)
 		}

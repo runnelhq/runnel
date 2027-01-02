@@ -164,8 +164,8 @@ func TestHistoryMasksSecrets(t *testing.T) {
 	m, store, _ := withHistory(t, dir)
 	for _, user := range []string{"ada", "fail"} {
 		wf := strings.Replace(loginWorkflow, "${USER}", user, 1)
-		run, _, err := m.Start("workflows/login.workflow.yaml", prepare.Spec{Name: "workflows/login.workflow.yaml", Data: []byte(wf), ProjectDir: project,
-			Registry: secretRegistry()})
+		run, _, err := m.Start("workflows/login.workflow.yaml", prepare.Spec{Start: prepare.Start{Name: "workflows/login.workflow.yaml", Data: []byte(wf), ProjectDir: project,
+			Actions: secretRegistry()}})
 		if err != nil {
 			t.Fatal(err)
 		}

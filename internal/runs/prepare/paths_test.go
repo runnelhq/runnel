@@ -48,8 +48,8 @@ func TestRelativePaths(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(project, "out"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		p, err := Pipeline(PipelineSpec{Name: "pipelines/copy.pipeline.yaml", ProjectDir: project, Registry: transforms.Builtin(),
-			Data: []byte(strings.Replace(copyPipeline, "OUT", tt.out, 1))})
+		p, err := Pipeline(PipelineSpec{Start: Start{Name: "pipelines/copy.pipeline.yaml", ProjectDir: project, Transforms: transforms.Builtin(),
+			Data: []byte(strings.Replace(copyPipeline, "OUT", tt.out, 1))}})
 		if err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
 		}
@@ -68,8 +68,8 @@ func TestRelativePaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(loose, "copy.pipeline.yaml")
-	p, err := Pipeline(PipelineSpec{Name: "copy.pipeline.yaml", File: file, Registry: transforms.Builtin(),
-		Data: []byte(strings.Replace(copyPipeline, "OUT", "out/loose.csv", 1))})
+	p, err := Pipeline(PipelineSpec{Start: Start{Name: "copy.pipeline.yaml", File: file, Transforms: transforms.Builtin(),
+		Data: []byte(strings.Replace(copyPipeline, "OUT", "out/loose.csv", 1))}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,8 +100,8 @@ links:
   - { from: start, to: folder }
   - { from: folder, to: copy }
 `
-	p, err := Prepare(Spec{Name: "workflows/files.workflow.yaml", File: filepath.Join(project, "workflows", "files.workflow.yaml"),
-		ProjectDir: project, Data: []byte(wf), Registry: actions.Builtin()})
+	p, err := Prepare(Spec{Start: Start{Name: "workflows/files.workflow.yaml", File: filepath.Join(project, "workflows", "files.workflow.yaml"),
+		ProjectDir: project, Data: []byte(wf), Actions: actions.Builtin()}})
 	if err != nil {
 		t.Fatal(err)
 	}

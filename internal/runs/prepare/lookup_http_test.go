@@ -46,7 +46,7 @@ links:
 		t.Fatal(err)
 	}
 	const p = "{{ 6 * 7 }}"
-	pl, err := Pipeline(PipelineSpec{Name: "p.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Registry: transforms.Builtin(), Params: map[string]string{"P": p}})
+	pl, err := Pipeline(PipelineSpec{Start: Start{Name: "p.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Transforms: transforms.Builtin(), Params: map[string]string{"P": p}}})
 	if err != nil {
 		t.Fatal(err)
 	}

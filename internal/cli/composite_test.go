@@ -161,3 +161,17 @@ func TestCompositeActionsOfPlugin(t *testing.T) {
 		t.Errorf("exit %d", code)
 	}
 }
+
+// A pipeline that calls itself is named once, also when runnel starts outside the project.
+func TestRunPipelineCallsItself(t *testing.T) {
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "demo/project.yaml", "apiVersion: runnel/v1\nkind: Project\nname: demo\n")
+	writeProjectFile(t, dir, "demo/pipelines/main.pipeline.yaml", "apiVersion: runnel/v1\nkind: Pipeline\ntransforms:\n"+
+		"  - { id: in, type: core.from-result }\n  - { id: sub, type: core.run-pipeline, with: { pipeline: main } }\n"+
+		"  - { id: out, type: core.to-result }\nlinks:\n  - { from: in, to: sub }\n  - { from: sub, to: out }\n")
+	t.Chdir(dir)
+	code, _, errOut := run(t, "run", "--history", "none", "demo/pipelines/main.pipeline.yaml")
+	if code != 2 || !strings.Contains(errOut, `error: transform "sub": pipeline main calls itself (main → main)`) {
+		t.Errorf("exit %d, %s", code, errOut)
+	}
+}

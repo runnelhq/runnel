@@ -30,7 +30,7 @@ func TestPreviewPages(t *testing.T) {
 	}
 	for _, tt := range []struct{ limit, pages int }{{4, 2}, {5, 3}} {
 		requests.Store(0)
-		p, err := Pipeline(PipelineSpec{Name: "p.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Registry: transforms.Builtin(),
+		p, err := Pipeline(PipelineSpec{Start: Start{Name: "p.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Transforms: transforms.Builtin()},
 			Preview: &PreviewSpec{UpTo: "read", Limit: tt.limit}})
 		if err != nil {
 			t.Fatal(err)

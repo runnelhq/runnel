@@ -85,8 +85,8 @@ func prepareMain(t testing.TB, dir string) (*PreparedPipeline, *pipelineLog, err
 		t.Fatal(err)
 	}
 	log := &pipelineLog{}
-	p, err := Pipeline(PipelineSpec{Name: "pipelines/main.pipeline.yaml", Data: data, ProjectDir: dir,
-		Registry: transforms.Builtin(), Observer: log.observe})
+	p, err := Pipeline(PipelineSpec{Start: Start{Name: "pipelines/main.pipeline.yaml", File: filepath.Join(dir, "pipelines", "main.pipeline.yaml"), Data: data, ProjectDir: dir,
+		Transforms: transforms.Builtin()}, Observer: log.observe})
 	return p, log, err
 }
 

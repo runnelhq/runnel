@@ -41,7 +41,7 @@ func TestPreview(t *testing.T) {
 	text = strings.ReplaceAll(text, "${OUTPUT}", filepath.ToSlash(filepath.Join(dir, "out.csv")))
 	text = strings.ReplaceAll(text, "${REJECTED}", filepath.ToSlash(filepath.Join(dir, "rejected.csv")))
 
-	p, err := Pipeline(PipelineSpec{Name: "customers.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Registry: transforms.Builtin(),
+	p, err := Pipeline(PipelineSpec{Start: Start{Name: "customers.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Transforms: transforms.Builtin()},
 		Preview: &PreviewSpec{UpTo: "types", Limit: 3}})
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestPreview(t *testing.T) {
 		t.Errorf("output: kdnr %#v", v)
 	}
 
-	_, err = Pipeline(PipelineSpec{Name: "x.pipeline.yaml", Data: []byte(text), Registry: transforms.Builtin(),
+	_, err = Pipeline(PipelineSpec{Start: Start{Name: "x.pipeline.yaml", Data: []byte(text), Transforms: transforms.Builtin()},
 		Preview: &PreviewSpec{UpTo: "nope", Limit: 3}})
 	if err == nil || !strings.Contains(err.Error(), `no transform "nope"`) {
 		t.Errorf("unknown transform: %v", err)
@@ -102,7 +102,7 @@ func TestPreviewOutputWithoutSecret(t *testing.T) {
 	}
 	text := "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: gen, type: core.generate-rows, with: { count: 2 } }\n" +
 		"  - { id: save, type: db.table-output, with: { connection: crm, table: rows } }\nlinks:\n  - { from: gen, to: save }\n"
-	p, err := Pipeline(PipelineSpec{Name: "load.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Registry: transforms.Builtin(),
+	p, err := Pipeline(PipelineSpec{Start: Start{Name: "load.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Transforms: transforms.Builtin()},
 		Preview: &PreviewSpec{UpTo: "gen", Limit: 1}})
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestPreviewOutputWithoutSecret(t *testing.T) {
 	if res := p.Runner.Run(context.Background()); res.Status != pipeline.Succeeded {
 		t.Fatalf("%s: %v", res.Status, res.Err)
 	}
-	if _, err := Pipeline(PipelineSpec{Name: "load.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Registry: transforms.Builtin()}); err == nil ||
+	if _, err := Pipeline(PipelineSpec{Start: Start{Name: "load.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Transforms: transforms.Builtin()}}); err == nil ||
 		!strings.Contains(err.Error(), "RUNNEL_TEST_MISSING_PASSWORD") {
 		t.Errorf("a real run without the secret: %v", err)
 	}

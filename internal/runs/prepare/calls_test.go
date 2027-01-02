@@ -104,8 +104,8 @@ func startCtx(ctx context.Context, t *testing.T, dir string, params map[string]s
 	}
 	rec := &recorder{}
 	p, err := Prepare(Spec{
-		Name: "workflows/parent.workflow.yaml", File: filepath.Join(dir, "workflows", "parent.workflow.yaml"),
-		Data: data, ProjectDir: dir, Params: params, Registry: actions.Builtin(), Transforms: transforms.Builtin(), Observer: rec.observe,
+		Start: Start{Name: "workflows/parent.workflow.yaml", File: filepath.Join(dir, "workflows", "parent.workflow.yaml"),
+			Data: data, ProjectDir: dir, Params: params, Actions: actions.Builtin(), Transforms: transforms.Builtin()}, Observer: rec.observe,
 	})
 	if err != nil {
 		return workflow.Result{}, rec, err
@@ -231,7 +231,7 @@ func TestRunWorkflowWithoutProject(t *testing.T) {
 	}
 	data := []byte(parent("      workflow: child\n      params: { NAME: Bo }"))
 	name := filepath.Join(dir, "parent.workflow.yaml")
-	p, err := Prepare(Spec{Name: name, Data: data, Registry: actions.Builtin()})
+	p, err := Prepare(Spec{Start: Start{Name: name, Data: data, Actions: actions.Builtin()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,8 +268,8 @@ func benchmarkCall(b *testing.B, with string) {
 	data := []byte(parent(with))
 	b.ReportAllocs()
 	for b.Loop() {
-		p, err := Prepare(Spec{Name: "workflows/parent.workflow.yaml", File: file, Data: data, ProjectDir: dir,
-			Registry: actions.Builtin(), Transforms: transforms.Builtin()})
+		p, err := Prepare(Spec{Start: Start{Name: "workflows/parent.workflow.yaml", File: file, Data: data, ProjectDir: dir,
+			Actions: actions.Builtin(), Transforms: transforms.Builtin()}})
 		if err != nil {
 			b.Fatal(err)
 		}

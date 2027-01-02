@@ -118,8 +118,7 @@ func (m *Manager) PrepareRun(path string, spec prepare.Spec) (*Pending, *prepare
 		lim = limits{} // an error workflow can always report (ADR 0027)
 	}
 	return &Pending{History: spec.History, id: id, env: p.Env, steps: steps, hash: fileHash(spec.Data),
-		run: Run{ID: id, Path: path, Kind: "workflow", Name: p.Workflow.Name, Params: prepare.StartParams(spec.TriggerParams, spec.Params), Trigger: spec.Trigger,
-			Client: spec.Client, Parent: spec.Parent, CatchUp: timeOrNil(spec.CatchUp)},
+		run:      newRun(id, path, "workflow", p.Workflow.Name, spec.Start),
 		lim:      lim,
 		onError:  onErrorOf(spec.Trigger, spec.NoOnError, p.Project, p.Workflow.Settings.OnError, path),
 		start:    func(ctx context.Context) { p.Runner.Run(ctx) },
@@ -149,12 +148,19 @@ func (m *Manager) PreparePipelineRun(path string, spec prepare.PipelineSpec) (*P
 	for i, t := range p.Pipeline.Transforms {
 		steps[i] = [2]string{t.ID, t.Type}
 	}
-	return &Pending{History: spec.History, id: id, env: p.Env, steps: steps, hash: fileHash(spec.Data),
-		run: Run{ID: id, Path: path, Kind: "pipeline", Name: p.Pipeline.Name, Params: prepare.StartParams(spec.TriggerParams, spec.Params), Trigger: spec.Trigger, Client: spec.Client,
-			Parent: spec.Parent, CatchUp: timeOrNil(spec.CatchUp), LinkRows: make([]int64, len(p.Pipeline.Links))},
+	run := newRun(id, path, "pipeline", p.Pipeline.Name, spec.Start)
+	run.LinkRows = make([]int64, len(p.Pipeline.Links))
+	return &Pending{History: spec.History, id: id, env: p.Env, steps: steps, hash: fileHash(spec.Data), run: run,
 		lim:     limitsOf(p.Project, 0),
 		onError: onErrorOf(spec.Trigger, spec.NoOnError, p.Project, p.Pipeline.Settings.OnError, path),
 		start:   func(ctx context.Context) { p.Runner.Run(ctx) }}, p, nil
+}
+
+// newRun is the state of a run of the file path before it starts; name is that of the
+// workflow or pipeline.
+func newRun(id, path, kind, name string, start prepare.Start) Run {
+	return Run{ID: id, Path: path, Kind: kind, Name: name, Params: prepare.StartParams(start.TriggerParams, start.Params),
+		Trigger: start.Trigger, Client: start.Client, Parent: start.Parent, CatchUp: timeOrNil(start.CatchUp)}
 }
 
 // Launch starts a prepared run in the background, unless a limit of runs at the same

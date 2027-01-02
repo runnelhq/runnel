@@ -139,20 +139,8 @@ func prepareRun(out, errOut io.Writer, file string, opts runOptions) (*cliRun, e
 	var logger *runLogger
 	m := runs.NewManager()
 	path := runPath(file, projectDir)
-	pend, p, err := m.PrepareRun(path, prepare.Spec{
-		Name:       filepath.ToSlash(file),
-		Data:       data,
-		ProjectDir: projectDir,
-		Env:        opts.env,
-		Params:     params,
-		Registry:   actions.Builtin(),
-		Transforms: transforms.Builtin(),
-		Trigger:    runTriggerCLI,
-		Observer:   func(e workflow.Event) { logger.event(e) },
-		NoOnError:  opts.noOnError,
-		Secrets:    userSecrets(),
-		State:      opts.state(projectDir),
-	})
+	pend, p, err := m.PrepareRun(path, prepare.Spec{Start: runStart(file, data, projectDir, params, opts),
+		Observer: func(e workflow.Event) { logger.event(e) }})
 	printDiags(errOut, p.Warnings)
 	if err != nil {
 		return notStarted(out, errOut, file, projectDir, path, data, opts, err)
@@ -163,6 +151,24 @@ func prepareRun(out, errOut io.Writer, file string, opts runOptions) (*cliRun, e
 	}
 	logger, _ = newRunLogger(out, opts, p.Workflow.Name, p.Env)
 	return newCLIRun(m, pend, out, errOut, opts, projectDir, file, p.Project), nil
+}
+
+// runStart is the start of a run of a workflow or pipeline file with runnel run.
+func runStart(file string, data []byte, projectDir string, params map[string]string, opts runOptions) prepare.Start {
+	return prepare.Start{
+		Name:       filepath.ToSlash(file),
+		File:       file,
+		Data:       data,
+		ProjectDir: projectDir,
+		Env:        opts.env,
+		Params:     params,
+		Actions:    actions.Builtin(),
+		Transforms: transforms.Builtin(),
+		Trigger:    runTriggerCLI,
+		NoOnError:  opts.noOnError,
+		Secrets:    userSecrets(),
+		State:      opts.state(projectDir),
+	}
 }
 
 // notStarted reports a run that could not be started: problems in files are printed and

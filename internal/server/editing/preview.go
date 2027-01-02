@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -100,8 +101,9 @@ func (api *API) Preview(w http.ResponseWriter, r *http.Request) {
 	if env == "" {
 		env = api.Proj.Environment // ADR 0031
 	}
-	p, err := prepare.Pipeline(prepare.PipelineSpec{Name: name, Data: []byte(req.Content), ProjectDir: api.Proj.Dir, Env: env,
-		Params: req.Params, Registry: api.Transforms, Preview: &prepare.PreviewSpec{UpTo: req.Transform, Limit: limit}, Secrets: api.Secrets,
+	p, err := prepare.Pipeline(prepare.PipelineSpec{Start: prepare.Start{Name: name, File: filepath.Join(api.Proj.Dir, filepath.FromSlash(name)),
+		Data: []byte(req.Content), ProjectDir: api.Proj.Dir, Env: env, Params: req.Params, Transforms: api.Transforms, Secrets: api.Secrets},
+		Preview: &prepare.PreviewSpec{UpTo: req.Transform, Limit: limit},
 		Observer: func(e pipeline.Event) {
 			if e.Kind == pipeline.TransformFinished && e.Status == pipeline.Failed {
 				mu.Lock()

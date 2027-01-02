@@ -41,7 +41,7 @@ links:
 // comes from a variable and is relative to the project folder.
 func TestRunWithConnection(t *testing.T) {
 	dir := dbProject(t, appConnection)
-	p, err := Prepare(Spec{Name: "workflows/db.workflow.yaml", Data: []byte(dbWorkflow), ProjectDir: dir, Registry: actions.Builtin()})
+	p, err := Prepare(Spec{Start: Start{Name: "workflows/db.workflow.yaml", Data: []byte(dbWorkflow), ProjectDir: dir, Actions: actions.Builtin()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestRunConnectionProblems(t *testing.T) {
 			`action "write": connection app: path: variable "MISSING" is undefined`},
 	} {
 		dir := dbProject(t, tt.conn)
-		_, err := Prepare(Spec{Name: "workflows/db.workflow.yaml", Data: []byte(tt.wf), ProjectDir: dir, Registry: actions.Builtin()})
+		_, err := Prepare(Spec{Start: Start{Name: "workflows/db.workflow.yaml", Data: []byte(tt.wf), ProjectDir: dir, Actions: actions.Builtin()}})
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%v\nwant %q", err, tt.want)
 		}

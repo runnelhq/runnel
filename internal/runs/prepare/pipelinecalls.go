@@ -24,7 +24,7 @@ import (
 
 // pipelines returns the runner for pipelines called by the run of spec; nil if the
 // spec has no transform types.
-func (spec Spec) pipelines(envName string) action.PipelineRunner {
+func (spec Spec) pipelines() action.PipelineRunner {
 	if spec.Transforms == nil {
 		return nil
 	}
@@ -47,12 +47,9 @@ func (spec Spec) pipelines(envName string) action.PipelineRunner {
 		if err != nil {
 			return nil, err
 		}
-		st := spec.state.Call()
-		p, err := Pipeline(PipelineSpec{
-			Name: x.Path, File: file, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
-			Registry: spec.Transforms, Actions: spec.Registry, Observer: forwardPipeline(call.Log), Rows: rows, Secrets: spec.Secrets, blocks: blocks,
-			TriggerData: spec.TriggerData, chain: chain, state: st,
-		})
+		child := PipelineSpec{Start: spec.called(x.Path, file, data, call.Params), Observer: forwardPipeline(call.Log), Rows: rows}
+		child.blocks, child.chain, child.state = blocks, chain, spec.state.Call()
+		p, err := Pipeline(child)
 		if err == nil && len(p.Undeclared) > 0 {
 			err = fmt.Errorf("parameter(s) %v not declared by pipeline %q (declared: %s)", p.Undeclared, p.Pipeline.Name, check.DeclaredOf(p.Pipeline.Parameters))
 		}
@@ -65,7 +62,7 @@ func (spec Spec) pipelines(envName string) action.PipelineRunner {
 		res := p.Runner.Run(ctx)
 		switch res.Status {
 		case pipeline.Succeeded:
-			st.Done()
+			child.state.Done()
 			return pipelineOutput(res), nil
 		case pipeline.Cancelled:
 			if err := ctx.Err(); err != nil {
