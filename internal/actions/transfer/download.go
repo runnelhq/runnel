@@ -139,14 +139,9 @@ func (a *downloadAction) targets(ctx context.Context, s *session) ([]pair, error
 			}
 		}
 	}
-	infos := make([]fs.FileInfo, len(sources))
-	for i, src := range sources {
-		if infos[i], err = s.Stat(src); err != nil {
-			return nil, err
-		}
-		if infos[i] == nil {
-			return nil, fmt.Errorf("%q disappeared from the server", src)
-		}
+	infos, err := statAll(s, sources)
+	if err != nil {
+		return nil, err
 	}
 	intoFolder := fileops.HasWildcard(a.Source) || file.EndsWithSeparator(a.Target) || file.IsFolder(target) && !infos[0].IsDir()
 	pairs := make([]pair, len(sources))
@@ -165,20 +160,45 @@ func (a *downloadAction) targets(ctx context.Context, s *session) ([]pair, error
 				return nil, err
 			}
 		}
-		existing, err := os.Stat(dst)
-		if err != nil {
-			continue
-		}
-		switch {
-		case existing.IsDir() && !infos[i].IsDir():
-			return nil, fmt.Errorf("cannot download %q: %q already exists as a folder", src, dst)
-		case !existing.IsDir() && infos[i].IsDir():
-			return nil, fmt.Errorf("cannot download %q: a file %q exists", src, dst)
-		case !existing.IsDir() && (a.IfExists == "" || a.IfExists == "fail"):
-			return nil, fmt.Errorf("cannot download %q: %q already exists (set ifExists: replace or skip)", src, dst)
+		if err := a.conflict(src, dst, infos[i].IsDir()); err != nil {
+			return nil, err
 		}
 	}
 	return pairs, nil
+}
+
+// statAll returns the information about the entries on the server; all must be there.
+func statAll(s *session, sources []string) ([]fs.FileInfo, error) {
+	infos := make([]fs.FileInfo, len(sources))
+	for i, src := range sources {
+		info, err := s.Stat(src)
+		if err != nil {
+			return nil, err
+		}
+		if info == nil {
+			return nil, fmt.Errorf("%q disappeared from the server", src)
+		}
+		infos[i] = info
+	}
+	return infos, nil
+}
+
+// conflict reports what is at the local path dst and keeps src, a folder or a file, from
+// being written there.
+func (a *downloadAction) conflict(src, dst string, folder bool) error {
+	existing, err := os.Stat(dst)
+	if err != nil {
+		return nil //nolint:nilerr // nothing there; other problems show when writing
+	}
+	switch {
+	case existing.IsDir() && !folder:
+		return fmt.Errorf("cannot download %q: %q already exists as a folder", src, dst)
+	case !existing.IsDir() && folder:
+		return fmt.Errorf("cannot download %q: a file %q exists", src, dst)
+	case !existing.IsDir() && (a.IfExists == "" || a.IfExists == "fail"):
+		return fmt.Errorf("cannot download %q: %q already exists (set ifExists: replace or skip)", src, dst)
+	}
+	return nil
 }
 
 // downloader downloads the files of one execution.

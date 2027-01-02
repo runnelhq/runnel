@@ -197,59 +197,60 @@ func sameFile(a, b string) bool {
 
 // write packs the entries in the format into w.
 func write(ctx context.Context, w io.Writer, format string, entries []entry) error {
-	done := ctx.Err
 	switch format {
 	case formatZip:
-		zw := zip.NewWriter(w)
-		for _, e := range entries {
-			h, err := zip.FileInfoHeader(e.info)
-			if err != nil {
-				return err
-			}
-			h.Name = e.name
-			if !e.info.IsDir() {
-				h.Method = zip.Deflate
-			}
-			fw, err := zw.CreateHeader(h)
-			if err != nil {
-				return err
-			}
-			if err := copyFile(fw, e, done); err != nil {
-				return err
-			}
-		}
-		return zw.Close()
-	case formatTar, formatTarGz:
-		out := w
-		var gz *gzip.Writer
-		if format == formatTarGz {
-			gz = gzip.NewWriter(w)
-			out = gz
-		}
-		tw := tar.NewWriter(out)
-		for _, e := range entries {
-			h, err := tar.FileInfoHeader(e.info, "")
-			if err != nil {
-				return err
-			}
-			h.Name = e.name
-			h.Uname, h.Gname = "", ""
-			if err := tw.WriteHeader(h); err != nil {
-				return err
-			}
-			if err := copyFile(tw, e, done); err != nil {
-				return err
-			}
-		}
-		if err := tw.Close(); err != nil {
+		return writeZip(ctx, w, entries)
+	case formatTar:
+		return writeTar(ctx, w, entries)
+	case formatTarGz:
+		gz := gzip.NewWriter(w)
+		if err := writeTar(ctx, gz, entries); err != nil {
 			return err
 		}
-		if gz != nil {
-			return gz.Close()
-		}
-		return nil
+		return gz.Close()
 	}
 	return fmt.Errorf("invalid format %q", format)
+}
+
+func writeZip(ctx context.Context, w io.Writer, entries []entry) error {
+	zw := zip.NewWriter(w)
+	for _, e := range entries {
+		h, err := zip.FileInfoHeader(e.info)
+		if err != nil {
+			return err
+		}
+		h.Name = e.name
+		if !e.info.IsDir() {
+			h.Method = zip.Deflate
+		}
+		fw, err := zw.CreateHeader(h)
+		if err != nil {
+			return err
+		}
+		if err := copyFile(fw, e, ctx.Err); err != nil {
+			return err
+		}
+	}
+	return zw.Close()
+}
+
+func writeTar(ctx context.Context, w io.Writer, entries []entry) error {
+	tw := tar.NewWriter(w)
+	for _, e := range entries {
+		h, err := tar.FileInfoHeader(e.info, "")
+		if err != nil {
+			return err
+		}
+		h.Name = e.name
+		h.Uname, h.Gname = "", ""
+		if err := tw.WriteHeader(h); err != nil {
+			return err
+		}
+		if err := copyFile(tw, e, ctx.Err); err != nil {
+			return err
+		}
+	}
+	return tw.Close()
 }
 
 // copyFile copies the content of a file entry; folders have none.

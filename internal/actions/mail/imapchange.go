@@ -43,42 +43,15 @@ func groups(refs []mailRef) []mailGroup {
 // change opens the folders of the mails one after the other and calls each for a number of
 // mails in the open one. Before the first change, all mails must be there.
 func (b *imapMailbox) change(ctx context.Context, all []mailGroup, flags []imap.Flag, each func(g mailGroup, uids []imap.UID) error) error {
-	open := func(g mailGroup) error {
-		data, err := b.openFolder(g.folder, g.validity, false)
-		if err != nil {
-			return err
-		}
-		for _, f := range flags {
-			// Without a list, a server refuses the change itself.
-			if len(data.PermanentFlags) > 0 && !slices.Contains(data.PermanentFlags, f) && !slices.Contains(data.PermanentFlags, imap.FlagWildcard) {
-				return fmt.Errorf("the mails in folder %q cannot be changed: the user may only read the folder, or the server does not keep the mark %s", g.folder, f)
-			}
-		}
-		there := map[imap.UID]bool{}
-		err = b.fetch(ctx, g.uids, &imap.FetchOptions{UID: true}, func(m *imapclient.FetchMessageBuffer) { there[m.UID] = true })
-		if err != nil {
-			return err
-		}
-		missing := 0
-		for _, uid := range g.uids {
-			if !there[uid] {
-				missing++
-			}
-		}
-		if missing > 0 {
-			return fmt.Errorf("%d of %d %s no longer in folder %q (moved or deleted); nothing was changed there", missing, len(g.uids), plural(len(g.uids), "mail"), g.folder)
-		}
-		return nil
-	}
 	if len(all) > 1 {
 		for _, g := range all {
-			if err := open(g); err != nil {
+			if err := b.openGroup(ctx, g, flags); err != nil {
 				return err
 			}
 		}
 	}
 	for _, g := range all {
-		if err := open(g); err != nil {
+		if err := b.openGroup(ctx, g, flags); err != nil {
 			return err
 		}
 		for uids := range slices.Chunk(g.uids, changeBatch) {
@@ -90,6 +63,36 @@ func (b *imapMailbox) change(ctx context.Context, all []mailGroup, flags []imap.
 				return b.tooMuch(err)
 			}
 		}
+	}
+	return nil
+}
+
+// openGroup opens the folder of the mails to change them; the folder must keep the flags
+// and all mails must be there.
+func (b *imapMailbox) openGroup(ctx context.Context, g mailGroup, flags []imap.Flag) error {
+	data, err := b.openFolder(g.folder, g.validity, false)
+	if err != nil {
+		return err
+	}
+	for _, f := range flags {
+		// Without a list, a server refuses the change itself.
+		if len(data.PermanentFlags) > 0 && !slices.Contains(data.PermanentFlags, f) && !slices.Contains(data.PermanentFlags, imap.FlagWildcard) {
+			return fmt.Errorf("the mails in folder %q cannot be changed: the user may only read the folder, or the server does not keep the mark %s", g.folder, f)
+		}
+	}
+	there := map[imap.UID]bool{}
+	err = b.fetch(ctx, g.uids, &imap.FetchOptions{UID: true}, func(m *imapclient.FetchMessageBuffer) { there[m.UID] = true })
+	if err != nil {
+		return err
+	}
+	missing := 0
+	for _, uid := range g.uids {
+		if !there[uid] {
+			missing++
+		}
+	}
+	if missing > 0 {
+		return fmt.Errorf("%d of %d %s no longer in folder %q (moved or deleted); nothing was changed there", missing, len(g.uids), plural(len(g.uids), "mail"), g.folder)
 	}
 	return nil
 }

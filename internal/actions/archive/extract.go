@@ -275,41 +275,17 @@ func unpack(ctx context.Context, open func() (io.ReadCloser, error), dst string,
 	return n, tmp.Commit()
 }
 
-// walk calls fn for each entry of the archive in its order; open gives the content of
-// the entry and is valid only during the call.
-func walk(ctx context.Context, f *os.File, format string, fn func(m member, open func() (io.ReadCloser, error)) error) error {
+// visit is called for an entry of an archive; open gives the content of the entry and is
+// valid only during the call.
+type visit func(m member, open func() (io.ReadCloser, error)) error
+
+// walk calls fn for each entry of the archive in its order.
+func walk(ctx context.Context, f *os.File, format string, fn visit) error {
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
 	if format == formatZip {
-		info, err := f.Stat()
-		if err != nil {
-			return err
-		}
-		zr, err := zip.NewReader(f, info.Size())
-		if err != nil {
-			return fmt.Errorf("not a readable ZIP archive (%w)", err)
-		}
-		for _, zf := range zr.File {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			name := zf.Name
-			if zf.Flags&0x800 == 0 && !isASCII(name) {
-				// Without the UTF-8 flag, names are in the code page of DOS, as Windows
-				// Explorer writes them.
-				if d, err := charmap.CodePage437.NewDecoder().String(name); err == nil {
-					name = d
-				}
-			}
-			mode := zf.Mode()
-			m := member{name: clean(name), dir: mode.IsDir(), regular: mode.IsRegular(),
-				size: int64(zf.UncompressedSize64), modTime: zf.Modified} //nolint:gosec // a size above MaxInt64 turns negative and is rejected as too large
-			if err := fn(m, zf.Open); err != nil {
-				return err
-			}
-		}
-		return nil
+		return walkZip(ctx, f, fn)
 	}
 	var r io.Reader = bufio.NewReader(f)
 	if format == formatTarGz {
@@ -320,6 +296,44 @@ func walk(ctx context.Context, f *os.File, format string, fn func(m member, open
 		defer func() { _ = gz.Close() }()
 		r = gz
 	}
+	return walkTar(ctx, r, fn)
+}
+
+func walkZip(ctx context.Context, f *os.File, fn visit) error {
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	zr, err := zip.NewReader(f, info.Size())
+	if err != nil {
+		return fmt.Errorf("not a readable ZIP archive (%w)", err)
+	}
+	for _, zf := range zr.File {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		mode := zf.Mode()
+		m := member{name: clean(zipName(zf)), dir: mode.IsDir(), regular: mode.IsRegular(),
+			size: int64(zf.UncompressedSize64), modTime: zf.Modified} //nolint:gosec // a size above MaxInt64 turns negative and is rejected as too large
+		if err := fn(m, zf.Open); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// zipName returns the name of an entry. Without the UTF-8 flag, names are in the code page
+// of DOS, as Windows Explorer writes them.
+func zipName(zf *zip.File) string {
+	if zf.Flags&0x800 == 0 && !isASCII(zf.Name) {
+		if d, err := charmap.CodePage437.NewDecoder().String(zf.Name); err == nil {
+			return d
+		}
+	}
+	return zf.Name
+}
+
+func walkTar(ctx context.Context, r io.Reader, fn visit) error {
 	tr := tar.NewReader(ctxReader{ctx.Err, r})
 	open := func() (io.ReadCloser, error) { return io.NopCloser(tr), nil }
 	for {
